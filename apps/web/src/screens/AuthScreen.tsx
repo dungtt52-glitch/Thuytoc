@@ -6,12 +6,42 @@ interface AuthScreenProps {
   onAuthenticated: () => void;
 }
 
+const LAST_LOGIN_ID_KEY = 'thuytoc_last_login_id_v1';
+
+function readLastLoginId(): string {
+  try {
+    return window.localStorage.getItem(LAST_LOGIN_ID_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+async function promptBrowserPasswordSave(id: string, password: string, displayName?: string): Promise<void> {
+  try {
+    const win = window as unknown as {
+      PasswordCredential?: new (data: { id: string; password: string; name?: string }) => Credential;
+    };
+    if (navigator.credentials?.store && typeof win.PasswordCredential === 'function') {
+      const cred = new win.PasswordCredential({
+        id,
+        password,
+        name: displayName || id,
+      });
+      await navigator.credentials.store(cred);
+    }
+  } catch {
+    // Ignore on browsers that do not implement PasswordCredential (Firefox/Safari still use form autocomplete)
+  }
+}
+
 export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
-  const [mode, setMode] = useState<'login' | 'register'>('register');
+  const initialSavedId = readLastLoginId();
+  const [mode, setMode] = useState<'login' | 'register'>(initialSavedId ? 'login' : 'register');
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
-  const [identifier, setIdentifier] = useState('');
+  const [identifier, setIdentifier] = useState(initialSavedId);
   const [password, setPassword] = useState('');
+  const [rememberMe, setRememberMe] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,16 +52,33 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
 
     try {
       if (mode === 'register') {
-        await api.register({
-          email: email.trim(),
-          username: username.trim(),
+        const cleanEmail = email.trim();
+        const cleanUsername = username.trim();
+        const res = await api.register({
+          email: cleanEmail,
+          username: cleanUsername,
           password,
+          rememberMe,
         });
+        try {
+          if (rememberMe) window.localStorage.setItem(LAST_LOGIN_ID_KEY, cleanUsername);
+        } catch {
+          // ignore
+        }
+        void promptBrowserPasswordSave(cleanUsername, password, res.user.displayName);
       } else {
-        await api.login({
-          identifier: identifier.trim(),
+        const cleanId = identifier.trim();
+        const res = await api.login({
+          identifier: cleanId,
           password,
+          rememberMe,
         });
+        try {
+          if (rememberMe) window.localStorage.setItem(LAST_LOGIN_ID_KEY, cleanId);
+        } catch {
+          // ignore
+        }
+        void promptBrowserPasswordSave(cleanId, password, res.user.displayName);
       }
       onAuthenticated();
     } catch (err: unknown) {
@@ -53,7 +100,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
             <Fish size={28} strokeWidth={1.75} />
           </div>
           <h1 className="auth-title">THỦY TỘC</h1>
-          <p className="auth-subtitle">Huyền Thoại Cá Việt — Phiên bản Nguyên mẫu Hồ Cá M1</p>
+          <p className="auth-subtitle">Huyền Thoại Cá Việt — Hồ Cá 2.5D Thuần Việt</p>
         </div>
 
         <div className="auth-tabs" role="tablist">
@@ -85,7 +132,13 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
           </button>
         </div>
 
-        <form className="auth-form" onSubmit={handleSubmit}>
+        <form
+          className="auth-form"
+          method="post"
+          action={mode === 'login' ? '/login' : '/register'}
+          autoComplete="on"
+          onSubmit={handleSubmit}
+        >
           {error && (
             <div className="auth-error" role="alert" data-testid="auth-error">
               {error}
@@ -100,6 +153,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
                 </label>
                 <input
                   id="reg-email"
+                  name="email"
                   type="email"
                   required
                   autoComplete="email"
@@ -117,6 +171,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
                 </label>
                 <input
                   id="reg-username"
+                  name="username"
                   type="text"
                   required
                   minLength={3}
@@ -138,6 +193,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
               </label>
               <input
                 id="login-id"
+                name="username"
                 type="text"
                 required
                 autoComplete="username"
@@ -156,6 +212,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
             </label>
             <input
               id="auth-password"
+              name="password"
               type="password"
               required
               minLength={6}
@@ -168,6 +225,27 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
             />
           </div>
 
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              fontSize: 13,
+              color: 'var(--text-on-dark-secondary)',
+              cursor: 'pointer',
+              userSelect: 'none',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={rememberMe}
+              onChange={(e) => setRememberMe(e.target.checked)}
+              data-testid="auth-remember-checkbox"
+              style={{ width: 15, height: 15, accentColor: '#4bc6b1', cursor: 'pointer' }}
+            />
+            <span>Ghi nhớ đăng nhập trên thiết bị này (7 ngày)</span>
+          </label>
+
           <button
             type="submit"
             className="btn btn-primary"
@@ -176,7 +254,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
             data-testid="auth-submit-btn"
           >
             {submitting
-              ? 'Đang khởi tạo hồ cá từ máy chủ...'
+              ? 'Đang kết nối máy chủ THỦY TỘC...'
               : mode === 'register'
                 ? 'Khởi tạo Hồ Gốm Chu Đậu & 3 Cá Việt'
                 : 'Vào Hồ Cá Của Tôi'}

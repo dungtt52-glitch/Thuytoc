@@ -110,6 +110,7 @@ export function QuickFishDrawer({
             </span>
             {fish.isHuyenQuang && (
               <span
+                title="Biến thể quý ✦ Huyền Quang: +12% tổng điểm Triển Lãm · 18% tỷ lệ di truyền Huyền Quang cho đời con · +15 Điểm Sinh Thái khi phóng sinh (không cộng chỉ số PvP)."
                 style={{
                   fontSize: 11,
                   fontWeight: 700,
@@ -118,6 +119,7 @@ export function QuickFishDrawer({
                   background: 'rgba(248, 217, 124, 0.2)',
                   border: '1px solid #f5cb6c',
                   color: '#ffe8a1',
+                  cursor: 'help',
                 }}
                 data-testid="huyen-quang-badge"
               >
@@ -129,6 +131,12 @@ export function QuickFishDrawer({
             {species.vnName} ({fish.gender === 'MALE' ? '♂ Đực' : '♀ Cái'}) • {STAGE_LABEL[fish.lifeStage]} • F
             {fish.generation}
           </p>
+          {fish.isHuyenQuang && (
+            <div style={{ fontSize: 11, color: '#f9df97', marginTop: 4 }}>
+              ✦ Huyền Quang: <strong>+12%</strong> Triển Lãm · <strong>18%</strong> di truyền đời con ·{' '}
+              <strong>+15</strong> Sinh Thái khi phóng sinh
+            </div>
+          )}
         </div>
         <button
           type="button"

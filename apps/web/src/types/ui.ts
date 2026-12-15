@@ -82,6 +82,7 @@ export interface BuyFoodResponseDto {
 
 export interface AuthSessionResponse {
   accessToken: string;
+  refreshToken?: string;
   user: {
     id: string;
     email: string;

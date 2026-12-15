@@ -260,6 +260,7 @@ export function FullFishDetailModal({
                 </span>
                 {detail.isHuyenQuang && (
                   <span
+                    title="Biến thể quý ✦ Huyền Quang: +12% tổng điểm Triển Lãm · 18% di truyền Huyền Quang cho đời con · +15 Điểm Sinh Thái khi phóng sinh (không cộng chỉ số PvP)."
                     style={{
                       fontSize: 11.5,
                       fontWeight: 700,
@@ -268,10 +269,11 @@ export function FullFishDetailModal({
                       background: 'linear-gradient(135deg, #fff4d1, #f3d47d)',
                       border: '1px solid #c99220',
                       color: '#6b4704',
+                      cursor: 'help',
                     }}
                     data-testid="detail-huyen-quang-badge"
                   >
-                    ✦ Biến thể Huyền Quang
+                    ✦ Huyền Quang (+12% Triển Lãm · 18% Di truyền)
                   </span>
                 )}
                 <button

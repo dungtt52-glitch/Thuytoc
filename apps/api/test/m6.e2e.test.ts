@@ -22,8 +22,8 @@ async function req<T>(
 test('Phase 6 E2E: Interactive Siphon (Fish Waste) & Glass Algae Scraper Manual Clean API + Validation + Huyền Quang Mapping', async () => {
   const suffix = `${Date.now().toString(36).slice(-5)}${Math.random().toString(36).slice(2, 5)}`;
 
-  // 1. Register fresh player
-  const reg = await req<{ accessToken: string }>('/auth/register', {
+  // 1. Register fresh player & verify refreshToken fallback works cleanly (cross-site / Safari F5 reload)
+  const reg = await req<{ accessToken: string; refreshToken?: string }>('/auth/register', {
     method: 'POST',
     body: {
       email: `p6_${suffix}@thuytoc.vn`,
@@ -32,7 +32,16 @@ test('Phase 6 E2E: Interactive Siphon (Fish Waste) & Glass Algae Scraper Manual 
     },
   });
   assert.equal(reg.status, 201);
-  const token = reg.json.data!.accessToken;
+  assert.ok(reg.json.data!.refreshToken, 'register should return refreshToken for cross-site fallback');
+
+  const refreshed = await req<{ accessToken: string; refreshToken?: string }>('/auth/refresh', {
+    method: 'POST',
+    body: { refreshToken: reg.json.data!.refreshToken },
+  });
+  assert.equal(refreshed.status, 200);
+  assert.ok(refreshed.json.data!.accessToken);
+  assert.ok(refreshed.json.data!.refreshToken);
+  const token = refreshed.json.data!.accessToken;
 
   const aqList = await req<Array<{ id: string }>>('/aquariums', { token });
   assert.equal(aqList.status, 200);

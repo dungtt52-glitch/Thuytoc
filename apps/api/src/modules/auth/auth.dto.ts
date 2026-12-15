@@ -1,4 +1,4 @@
-import { IsEmail, IsString, MaxLength, MinLength, Matches } from 'class-validator';
+import { IsEmail, IsOptional, IsString, MaxLength, MinLength, Matches } from 'class-validator';
 
 export class RegisterDto {
   @IsEmail({}, { message: 'Email không đúng định dạng.' })
@@ -24,4 +24,10 @@ export class LoginDto {
   @IsString()
   @MinLength(6)
   password: string;
+}
+
+export class RefreshTokenDto {
+  @IsOptional()
+  @IsString()
+  refreshToken?: string;
 }

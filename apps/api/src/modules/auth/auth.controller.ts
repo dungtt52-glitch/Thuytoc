@@ -1,7 +1,7 @@
 import { Body, Controller, HttpCode, Post, Req, Res } from '@nestjs/common';
-import type { Request, Response } from 'express';
+import type { CookieOptions, Request, Response } from 'express';
 import { AuthService } from './auth.service';
-import { LoginDto, RegisterDto } from './auth.dto';
+import { LoginDto, RefreshTokenDto, RegisterDto } from './auth.dto';
 
 const REFRESH_COOKIE = 'thuytoc_refresh';
 
@@ -13,7 +13,11 @@ export class AuthController {
   async register(@Body() dto: RegisterDto, @Res({ passthrough: true }) res: Response) {
     const result = await this.authService.register(dto);
     this.setRefreshCookie(res, result.refreshToken);
-    return { accessToken: result.accessToken, user: result.user };
+    return {
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+      user: result.user,
+    };
   }
 
   @Post('login')
@@ -21,33 +25,57 @@ export class AuthController {
   async login(@Body() dto: LoginDto, @Res({ passthrough: true }) res: Response) {
     const result = await this.authService.login(dto);
     this.setRefreshCookie(res, result.refreshToken);
-    return { accessToken: result.accessToken, user: result.user };
+    return {
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+      user: result.user,
+    };
   }
 
   @Post('refresh')
   @HttpCode(200)
-  async refresh(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+  async refresh(
+    @Req() req: Request,
+    @Body() dto: RefreshTokenDto | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const cookieToken = req.cookies?.[REFRESH_COOKIE] as string | undefined;
-    const result = await this.authService.refresh(cookieToken || '');
+    const rawToken = cookieToken || dto?.refreshToken || '';
+    const result = await this.authService.refresh(rawToken);
     this.setRefreshCookie(res, result.refreshToken);
-    return { accessToken: result.accessToken, user: result.user };
+    return {
+      accessToken: result.accessToken,
+      refreshToken: result.refreshToken,
+      user: result.user,
+    };
   }
 
   @Post('logout')
   @HttpCode(200)
-  async logout(@Req() req: Request, @Res({ passthrough: true }) res: Response) {
+  async logout(
+    @Req() req: Request,
+    @Body() dto: RefreshTokenDto | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     const cookieToken = req.cookies?.[REFRESH_COOKIE] as string | undefined;
-    await this.authService.logout(cookieToken);
-    res.clearCookie(REFRESH_COOKIE, { path: '/' });
+    await this.authService.logout(cookieToken || dto?.refreshToken);
+    res.clearCookie(REFRESH_COOKIE, this.getCookieBaseOptions());
     return { loggedOut: true };
+  }
+
+  private getCookieBaseOptions(): CookieOptions {
+    const isProd = process.env.NODE_ENV === 'production';
+    return {
+      httpOnly: true,
+      sameSite: isProd ? 'none' : 'lax',
+      secure: isProd,
+      path: '/',
+    };
   }
 
   private setRefreshCookie(res: Response, token: string) {
     res.cookie(REFRESH_COOKIE, token, {
-      httpOnly: true,
-      sameSite: 'lax',
-      secure: process.env.NODE_ENV === 'production',
-      path: '/',
+      ...this.getCookieBaseOptions(),
       maxAge: Number(process.env.JWT_REFRESH_EXPIRES_DAYS || 7) * 86400 * 1000,
     });
   }

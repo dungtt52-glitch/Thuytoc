@@ -62,8 +62,51 @@ export class ApiClientError extends Error {
   }
 }
 
+const REFRESH_TOKEN_KEY = 'thuytoc_session_rt_v1';
+const REMEMBER_PREF_KEY = 'thuytoc_remember_me_v1';
+
 let inMemoryAccessToken: string | null = null;
 let refreshInFlight: Promise<string | null> | null = null;
+
+function readStoredRefreshToken(): string | null {
+  try {
+    return (
+      window.localStorage.getItem(REFRESH_TOKEN_KEY) ||
+      window.sessionStorage.getItem(REFRESH_TOKEN_KEY) ||
+      null
+    );
+  } catch {
+    return null;
+  }
+}
+
+function getRememberPreference(): boolean {
+  try {
+    const v = window.localStorage.getItem(REMEMBER_PREF_KEY);
+    return v === null ? true : v === '1';
+  } catch {
+    return true;
+  }
+}
+
+function persistRefreshToken(token: string | undefined | null, rememberMe?: boolean): void {
+  try {
+    const shouldRemember = rememberMe ?? getRememberPreference();
+    if (rememberMe !== undefined) {
+      window.localStorage.setItem(REMEMBER_PREF_KEY, shouldRemember ? '1' : '0');
+    }
+    window.localStorage.removeItem(REFRESH_TOKEN_KEY);
+    window.sessionStorage.removeItem(REFRESH_TOKEN_KEY);
+    if (!token) return;
+    if (shouldRemember) {
+      window.localStorage.setItem(REFRESH_TOKEN_KEY, token);
+    } else {
+      window.sessionStorage.setItem(REFRESH_TOKEN_KEY, token);
+    }
+  } catch {
+    // Ignore storage restriction errors; HttpOnly cookie still works when supported
+  }
+}
 
 export function setAccessToken(token: string | null): void {
   inMemoryAccessToken = token;
@@ -146,15 +189,23 @@ export async function tryRefreshSession(): Promise<string | null> {
   if (refreshInFlight) return refreshInFlight;
   refreshInFlight = (async () => {
     try {
+      const storedToken = readStoredRefreshToken();
       const data = await rawFetch<AuthSessionResponse>(
         '/auth/refresh',
-        { method: 'POST' },
+        {
+          method: 'POST',
+          ...(storedToken ? { body: JSON.stringify({ refreshToken: storedToken }) } : {}),
+        },
         false,
       );
       setAccessToken(data.accessToken);
+      if (data.refreshToken) {
+        persistRefreshToken(data.refreshToken);
+      }
       return data.accessToken;
     } catch {
       setAccessToken(null);
+      persistRefreshToken(null);
       return null;
     } finally {
       refreshInFlight = null;
@@ -168,37 +219,55 @@ export const api = {
     email: string;
     username: string;
     password: string;
+    rememberMe?: boolean;
   }): Promise<AuthSessionResponse> {
+    const { rememberMe = true, ...payload } = input;
     const res = await rawFetch<AuthSessionResponse>(
       '/auth/register',
       {
         method: 'POST',
-        body: JSON.stringify(input),
+        body: JSON.stringify(payload),
       },
       false,
     );
     setAccessToken(res.accessToken);
+    persistRefreshToken(res.refreshToken ?? null, rememberMe);
     return res;
   },
 
-  async login(input: { identifier: string; password: string }): Promise<AuthSessionResponse> {
+  async login(input: {
+    identifier: string;
+    password: string;
+    rememberMe?: boolean;
+  }): Promise<AuthSessionResponse> {
+    const { rememberMe = true, ...payload } = input;
     const res = await rawFetch<AuthSessionResponse>(
       '/auth/login',
       {
         method: 'POST',
-        body: JSON.stringify(input),
+        body: JSON.stringify(payload),
       },
       false,
     );
     setAccessToken(res.accessToken);
+    persistRefreshToken(res.refreshToken ?? null, rememberMe);
     return res;
   },
 
   async logout(): Promise<void> {
+    const storedToken = readStoredRefreshToken();
     try {
-      await rawFetch<{ loggedOut: boolean }>('/auth/logout', { method: 'POST' }, false);
+      await rawFetch<{ loggedOut: boolean }>(
+        '/auth/logout',
+        {
+          method: 'POST',
+          ...(storedToken ? { body: JSON.stringify({ refreshToken: storedToken }) } : {}),
+        },
+        false,
+      );
     } finally {
       setAccessToken(null);
+      persistRefreshToken(null);
     }
   },
 
