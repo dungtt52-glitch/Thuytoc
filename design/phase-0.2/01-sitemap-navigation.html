@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>THỦY TỘC — 01. Sitemap & Kiến Trúc Điều Hướng (Phase 0.2)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./tokens.css" />
+  <style>
+    body {
+      background: var(--surface-ceramic);
+      color: var(--text-on-light-primary);
+      padding: 32px;
+      line-height: 1.55;
+    }
+    .board {
+      max-width: 1360px;
+      margin: 0 auto;
+    }
+    .header {
+      background: linear-gradient(135deg, #07161d 0%, #103340 60%, #19514e 100%);
+      color: var(--text-on-dark-primary);
+      border-radius: 20px;
+      padding: 28px 34px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 24px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow-hud);
+    }
+    .header .eyebrow {
+      font-size: 11px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #82dfd0;
+      font-weight: 700;
+    }
+    .header h1 {
+      font-family: var(--font-display);
+      font-size: 28px;
+      margin: 6px 0 4px;
+    }
+    .header p {
+      margin: 0;
+      color: var(--text-on-dark-secondary);
+      font-size: 13.5px;
+    }
+    .legend {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: var(--r-pill);
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.08);
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+
+    .section-card {
+      background: var(--surface-ceramic-card);
+      border: 1px solid var(--border-ceramic);
+      border-radius: 18px;
+      padding: 24px 26px;
+      margin-bottom: 22px;
+      box-shadow: var(--shadow-ceramic);
+    }
+    .section-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-on-light-primary);
+      margin: 0 0 4px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .section-sub {
+      font-size: 13px;
+      color: var(--text-on-light-secondary);
+      margin: 0 0 18px;
+    }
+
+    /* Sitemap Architecture Grid */
+    .hub-wrap {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 18px;
+    }
+    .hub-root {
+      background: linear-gradient(135deg, #0d2a35, #17494b);
+      color: #fff;
+      border-radius: 16px;
+      padding: 18px 22px;
+      border: 2px solid var(--brand-jade);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+    }
+    .hub-root h2 {
+      margin: 0 0 4px;
+      font-size: 18px;
+      font-family: var(--font-display);
+    }
+    .hub-root p {
+      margin: 0;
+      font-size: 12.5px;
+      color: #bde0df;
+    }
+    .layer-tags {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .layer-tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(130, 223, 208, 0.35);
+      color: #eaf8f6;
+    }
+
+    .tier-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .tier-col {
+      border-radius: 16px;
+      padding: 16px;
+      border: 1.5px solid var(--border-ceramic);
+      background: #fcfaf5;
+    }
+    .tier-col.tier-a { border-color: var(--brand-jade); background: #eff9f7; }
+    .tier-col.tier-b { border-color: var(--accent-sun-gold); background: #fdf8ee; }
+    .tier-col.tier-c { border-color: #93a7b0; background: #f4f7f8; }
+
+    .tier-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px dashed rgba(22, 40, 48, 0.14);
+    }
+    .tier-head h3 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .tier-badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: var(--r-pill);
+    }
+    .tier-a .tier-badge { background: var(--brand-jade); color: #fff; }
+    .tier-b .tier-badge { background: var(--accent-sun-gold); color: #1d1609; }
+    .tier-c .tier-badge { background: #59727c; color: #fff; }
+
+    .node {
+      background: #fff;
+      border: 1px solid rgba(22, 40, 48, 0.12);
+      border-radius: 12px;
+      padding: 11px 13px;
+      margin-bottom: 10px;
+      box-shadow: 0 2px 6px rgba(10, 31, 40, 0.04);
+    }
+    .node:last-child { margin-bottom: 0; }
+    .node-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+    .node-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-on-light-primary);
+    }
+    .node-mode {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 6px;
+      background: #eef2f3;
+      color: #36505a;
+    }
+    .node-desc {
+      font-size: 12px;
+      color: var(--text-on-light-secondary);
+      margin: 0;
+    }
+    .node-route {
+      margin-top: 6px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--brand-jade);
+      font-weight: 600;
+    }
+
+    /* Comparison PC vs Mobile Nav */
+    .nav-compare {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+    }
+    .nav-box {
+      background: #0b212b;
+      color: var(--text-on-dark-primary);
+      border-radius: 14px;
+      padding: 18px 20px;
+      border: 1px solid var(--border-jade-subtle);
+    }
+    .nav-box h4 {
+      margin: 0 0 10px;
+      font-size: 14.5px;
+      color: #82dfd0;
+    }
+    .nav-flow {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--text-on-dark-secondary);
+    }
+    .nav-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+      padding: 8px 12px;
+      border-radius: 9px;
+      gap: 10px;
+    }
+    .nav-row strong { color: #fff; }
+    .kbd {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 5px;
+      background: rgba(43, 155, 138, 0.25);
+      border: 1px solid rgba(130, 223, 208, 0.35);
+      color: #c2f5ec;
+    }
+
+    .rule-banner {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #fff4ef;
+      border: 1px solid #ecc4b7;
+      border-left: 4px solid var(--brand-coral);
+      border-radius: 10px;
+      padding: 12px 16px;
+      font-size: 12.5px;
+      color: #4b2319;
+      margin-top: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="board">
+    <header class="header">
+      <div>
+        <div class="eyebrow">THỦY TỘC · Phase 0.2 · Sản phẩm trực quan 01/09</div>
+        <h1>Sitemap &amp; Sơ Đồ Điều Hướng Phân Cấp (M1-A → M3)</h1>
+        <p>Đảm bảo Hồ cá 2.5D là trung tâm điều hướng — Chỉ mở khóa lối vào trên UI khi tính năng backend hoạt động thật (Zero Fake Buttons)</p>
+      </div>
+      <div class="legend">
+        <span class="pill"><span class="dot" style="background: var(--brand-jade)"></span>Nhóm A · M1-A (Ưu tiên ngay)</span>
+        <span class="pill"><span class="dot" style="background: var(--accent-sun-gold)"></span>Nhóm B · M1-B &amp; M2</span>
+        <span class="pill"><span class="dot" style="background: #7c97a3"></span>Nhóm C · M3+</span>
+      </div>
+    </header>
+
+    <section class="section-card">
+      <div class="section-title">1. Kiến trúc Thông tin 12+1 Màn Hình (Lấy Hồ Cá 2.5D làm Tâm Điểm)</div>
+      <p class="section-sub">Người chơi luôn bắt đầu và trở về Hồ Cá 2.5D. Các thao tác cốt lõi (Xem nhanh cá, Cho ăn, Vệ sinh nước) chạy dạng <strong>Contextual Drawer / Bottom Sheet</strong> trực tiếp ngay trên nền hồ để không cắt đứt dòng cảm xúc ngắm cá.</p>
+
+      <div class="hub-wrap">
+        <div class="hub-root">
+          <div>
+            <h2>0. HOME / HỒ CÁ 2.5D — TÂM ĐIỂM THẾ GIỚI (A1 · M1-A)</h2>
+            <p>Phaser 3 sống liên tục ở Lớp 0 (100% viewport) · Chuyển đổi tức thì sang Chế độ Ngắm Cá (Zen Mode) · Không đặt bảng thống kê cố định kẹp 4 góc.</p>
+          </div>
+          <div class="layer-tags">
+            <span class="layer-tag">L0 · Cảnh Hồ 2.5D</span>
+            <span class="layer-tag">L1 · Điều Hướng Gọn</span>
+            <span class="layer-tag">L2 · Viên Sinh Thái</span>
+            <span class="layer-tag">L3 · Thao Tác Nhanh</span>
+            <span class="layer-tag">L4 · Chi Tiết Ngữ Cảnh</span>
+          </div>
+        </div>
+
+        <div class="tier-grid">
+          <!-- NHÓM A -->
+          <div class="tier-col tier-a">
+            <div class="tier-head">
+              <h3>NHÓM A · Giao diện cốt lõi</h3>
+              <span class="tier-badge">MILESTONE 1-A</span>
+            </div>
+            <div class="node">
+              <div class="node-top">
+                <span class="node-title">A1. Home / Hồ Cá 2.5D</span>
+                <span class="node-mode">Full Canvas</span>
+              </div>
+              <p class="node-desc">3 loài giải phẫu riêng (Lia Thia, Cá Vàng, Cá Trê), hành vi tính cách, bong bóng cảm xúc, Zen Mode, Popover Sinh thái.</p>
+              <div class="node-route">/aquarium</div>
+            </div>
+            <div class="node">
+              <div class="node-top">
+                <span class="node-title">A2. Quick Fish Detail</span>
+                <span class="node-mode">Drawer / Sheet</span>
+              </div>
+              <p class="node-desc">Mở ngay khi chạm cá trên hồ: tên, loài, tính cách chính, 4 chỉ số sống, Bond, Vuốt ve tương tác &amp; đổi biệt danh.</p>
+              <div class="node-route">Overlay → /aquarium?fish=:id</div>
+            </div>
+            <div class="node">
+              <div class="node-top">
+                <span class="node-title">A3. Feeding &amp; Care Cơ Bản</span>
+                <span class="node-mode">Drawer / Sheet</span>
+              </div>
+              <p class="node-desc">5 nhóm thức ăn thả trực tiếp xuống mặt nước, thay nước/vệ sinh, chỉnh nhiệt độ, Lịch cho ăn tự động offline.</p>
+              <div class="node-route">Overlay → /aquarium?panel=care</div>
+            </div>
+            <div class="node">
+              <div class="node-top">
+                <span class="node-title">A4. Settings Cơ Bản</span>
+                <span class="node-mode">Modal / Full Sheet</span>
+              </div>
+              <p class="node-desc">Đồ họa Thấp/TB/Cao, Giảm chuyển động (Reduced Motion), Tắt hiệu ứng nặng, Âm lượng, Đăng xuất an toàn.</p>
+              <div class="node-route">/settings</div>
+            </div>
+          </div>
+
+          <!-- NHÓM B -->
+          <div class="tier-col tier-b">
+            <div class="tier-head">
+              <h3>NHÓM B · Sưu tầm &amp; Di truyền</h3>
+              <span class="tier-badge">M1-B &amp; M2</span>
+            </div>
+            <div class="node">
+              <div class="node-top">
+                <span class="node-title">B1. Fish Collection</span>
+                <span class="node-mode">Full View</span>
+              </div>
+              <p class="node-desc">Kho cá sở hữu lọc đa chiều + Bách Khoa 10 loài Cá Việt &amp; 30+ biến thể + Thả/Rút hồ + Phóng sinh sinh thái.</p>
+              <div class="node-route">/collection</div>
+            </div>
+            <div class="node">
+              <div class="node-top">
+                <span class="node-title">B2. Fish Detail Đầy Đủ</span>
+                <span class="node-mode">2-Col / Full Sheet</span>
+              </div>
+              <p class="node-desc">Mở sâu từ Quick Detail hoặc Kho cá: Tính cách 4 lớp + La bàn Khí chất, Bộ 8 Gen trội/lặn, Cây Phả hệ 5 đời &amp; Nhật ký.</p>
+              <div class="node-route">/fish/:fishId</div>
+            </div>
+            <div class="node">
+              <div class="node-top">
+                <span class="node-title">B3. Breeding (Lai Tạo)</span>
+                <span class="node-mode">Full View</span>
+              </div>
+              <p class="node-desc">Chọn cặp Bố–Mẹ, đồng hồ hệ số cận huyết Wright's F, dự báo gen/tính cách, theo dõi Ổ Ấp &amp; nhận cá con FRY.</p>
+              <div class="node-route">/breeding</div>
+            </div>
+            <div class="node">
+              <div class="node-top">
+                <span class="node-title">B4. Gacha &amp; Đổi Mảnh</span>
+                <span class="node-mode">Stage View</span>
+              </div>
+              <p class="node-desc">4 nhóm Banner, thanh Pity SR/SSR/UR công khai, Bảng tỷ lệ, Lịch sử quay server &amp; Cửa hàng Mảnh Cá.</p>
+              <div class="node-route">/gacha</div>
+            </div>
+          </div>
+
+          <!-- NHÓM C -->
+          <div class="tier-col tier-c">
+            <div class="tier-head">
+              <h3>NHÓM C · Đấu trường &amp; Cộng đồng</h3>
+              <span class="tier-badge">MILESTONE 3+</span>
+            </div>
+            <div class="node">
+              <div class="node-top">
+                <span class="node-title">C1. Battle (Auto Battle 3v3)</span>
+                <span class="node-mode">Phaser Arena</span>
+              </div>
+              <p class="node-desc">PvE Sông Nước, PvP, Ranked, Boss, Tournament + Xếp đội hình 3 cá + Replay 2.5D 60 FPS (1x/2x).</p>
+              <div class="node-route">/battle</div>
+            </div>
+            <div class="node">
+              <div class="node-top">
+                <span class="node-title">C2. Marketplace (Chợ Thủy Tộc)</span>
+                <span class="node-mode">Full View + WS</span>
+              </div>
+              <p class="node-desc">Đăng bán giá cố định, Đấu giá chống sniping, Lệnh đặt mua ký quỹ, Trao đổi cá 2 bước xác nhận.</p>
+              <div class="node-route">/marketplace</div>
+            </div>
+            <div class="node">
+              <div class="node-top">
+                <span class="node-title">C3. Profile · C4. Friends · C5. Ranking</span>
+                <span class="node-mode">Social Hub</span>
+              </div>
+              <p class="node-desc">Danh thiếp nghệ nhân, Tìm bạn &amp; Thăm hồ 2.5D trực tiếp + Tặng thức ăn, 4 Bảng xếp hạng (Ranked, Sinh thái, Triển lãm, Lai tạo).</p>
+              <div class="node-route">/profile · /friends · /ranking</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rule-banner">
+        <div><strong>Nguyên tắc Chống Nút Giả:</strong> Trong bản phát hành <strong>M1-A</strong>, thanh điều hướng chỉ hiển thị đúng các điểm vào của <strong>Nhóm A</strong> (Hồ Cá, Cho Ăn &amp; Chăm Sóc, Cài Đặt + mở Quick Detail khi chạm cá). Nhóm B và C <strong>không xuất hiện dạng nút khóa giả</strong> trên HUD chính cho tới khi backend thật sẵn sàng ở M1-B, M2 và M3.</div>
+      </div>
+    </section>
+
+    <section class="section-card">
+      <div class="section-title">2. Sơ Đồ Điều Hướng Tách Biệt: Desktop (PC) vs. Mobile &amp; Tablet</div>
+      <p class="section-sub">Hai cơ chế điều hướng được thiết kế theo công thái học chuột/bàn phím trên PC và thao tác một tay (thumb-zone) trên Mobile.</p>
+      <div class="nav-compare">
+        <div class="nav-box">
+          <h4>DESKTOP (≥ 1024px) — Slim Left Rail + Right Contextual Drawers</h4>
+          <div class="nav-flow">
+            <div class="nav-row"><span><strong>Left Rail (64px → 204px)</strong> · M1-A: Hồ Cá · Chăm Sóc · Cài Đặt</span><span class="kbd">Hover / Toggle</span></div>
+            <div class="nav-row"><span><strong>Chạm trực tiếp cá trên hồ</strong> → Trượt Right Drawer (360px)</span><span class="kbd">Click Fish</span></div>
+            <div class="nav-row"><span><strong>Cho ăn &amp; Nước</strong> → Drawer phải mở song song để click thả mồi vào hồ</span><span class="kbd">F / C</span></div>
+            <div class="nav-row"><span><strong>Chế độ Ngắm Cá (Zen Mode)</strong> → Ẩn 100% lớp HUD trong 280ms</span><span class="kbd">Z</span></div>
+            <div class="nav-row"><span><strong>Đóng nhanh mọi overlay / trở về ngắm hồ</strong></span><span class="kbd">Esc</span></div>
+          </div>
+        </div>
+        <div class="nav-box">
+          <h4>MOBILE (360–767px) &amp; TABLET (768–1023px) — Bottom Dock + 3-Detent Bottom Sheet</h4>
+          <div class="nav-flow">
+            <div class="nav-row"><span><strong>Top Compact Pill (40px)</strong> · Tên hồ + 1 Trạng thái Sinh thái + Vàng</span><span class="kbd">Tap → Popover</span></div>
+            <div class="nav-row"><span><strong>Bottom Dock (60px)</strong> · Vùng ngón cái: Hồ Cá · Cho Ăn · Nước · Cài Đặt</span><span class="kbd">≥ 44×44px</span></div>
+            <div class="nav-row"><span><strong>Chạm cá trên hồ dọc</strong> → Bottom Sheet nấc 46% (giữ nửa trên ngắm cá!)</span><span class="kbd">Swipe Down</span></div>
+            <div class="nav-row"><span><strong>Chế độ Rải Mồi</strong> → Sheet hạ thấp 34%, chạm trực tiếp mặt nước phía trên</span><span class="kbd">1-Hand Tap</span></div>
+            <div class="nav-row"><span><strong>Mở rộng M2/M3</strong> → Dock giữ 4 mục chính + nút <em>Thêm</em> mở ngăn kéo gọn</span><span class="kbd">Zero Overflow</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</body>
+</html>

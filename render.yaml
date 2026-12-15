@@ -1,0 +1,27 @@
+# Render Blueprint — 1-click deploy Backend (NestJS + WebSocket /ws) + PostgreSQL cho THỦY TỘC
+databases:
+  - name: thuy-toc-db
+    databaseName: thuy_toc_db
+    user: thuy_toc
+    plan: free
+
+services:
+  - type: web
+    name: thuy-toc-api
+    runtime: node
+    plan: free
+    buildCommand: npm install --include=dev && npm run build:packages && npm run db:generate -w @thuytoc/api && npm run build -w @thuytoc/api
+    startCommand: cd apps/api && npx prisma migrate deploy && npx tsx prisma/seed.ts && node dist/main.js
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: thuy-toc-db
+          property: connectionString
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: CORS_ORIGIN
+        value: https://thuytoc.vercel.app,http://localhost:5173

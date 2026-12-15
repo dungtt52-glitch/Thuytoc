@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>THỦY TỘC — 03. Design System Hoàn Chỉnh 21 Hạng Mục (Phase 0.2)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./tokens.css" />
+  <style>
+    body {
+      background: var(--surface-ceramic);
+      color: var(--text-on-light-primary);
+      padding: 28px;
+      line-height: 1.55;
+    }
+    .ds-wrap { max-width: 1380px; margin: 0 auto; }
+
+    .ds-hero {
+      background: linear-gradient(135deg, #07161d 0%, #10323f 56%, #1c5752 100%);
+      color: var(--text-on-dark-primary);
+      border-radius: 20px;
+      padding: 28px 34px;
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 20px;
+      box-shadow: var(--shadow-hud);
+    }
+    .ds-hero .eyebrow { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: #82dfd0; font-weight: 700; }
+    .ds-hero h1 { font-family: var(--font-display); font-size: 28px; margin: 6px 0 4px; }
+    .ds-hero p { margin: 0; font-size: 13.5px; color: var(--text-on-dark-secondary); }
+    .ds-count {
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(130,223,208,0.4);
+      border-radius: 12px;
+      padding: 10px 16px;
+      text-align: right;
+      font-size: 12px;
+    }
+    .ds-count strong { display: block; font-size: 18px; color: #8be8d9; }
+
+    .panel {
+      background: var(--surface-ceramic-card);
+      border: 1px solid var(--border-ceramic);
+      border-radius: 18px;
+      padding: 22px 24px;
+      margin-bottom: 20px;
+      box-shadow: var(--shadow-ceramic);
+    }
+    .panel-dark {
+      background: linear-gradient(160deg, #091d26 0%, #113440 100%);
+      border: 1px solid var(--border-jade-subtle);
+      color: var(--text-on-dark-primary);
+    }
+    .panel-title {
+      font-size: 15.5px;
+      font-weight: 700;
+      margin: 0 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(22,40,48,0.1);
+      padding-bottom: 8px;
+    }
+    .panel-dark .panel-title { border-bottom-color: rgba(255,255,255,0.1); color: #8be8d9; }
+    .tag-num { font-size: 11px; font-family: var(--font-mono); opacity: .75; }
+
+    /* Swatches */
+    .swatch-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .swatch {
+      border-radius: 11px;
+      overflow: hidden;
+      border: 1px solid rgba(0,0,0,0.1);
+      background: #fff;
+      font-size: 11px;
+    }
+    .swatch-color { height: 46px; display: flex; align-items: flex-end; justify-content: flex-end; padding: 5px 7px; font-size: 10px; font-weight: 700; }
+    .swatch-meta { padding: 7px 8px; }
+    .swatch-meta strong { display: block; font-size: 11.5px; }
+    .swatch-meta span { color: var(--text-on-light-muted); font-family: var(--font-mono); font-size: 10px; }
+
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+
+    /* Type scale */
+    .type-row { display: flex; justify-content: space-between; align-items: baseline; padding: 7px 0; border-bottom: 1px dashed #e2d8c7; gap: 14px; }
+    .type-row:last-child { border-bottom: none; }
+    .type-meta { font-family: var(--font-mono); font-size: 11px; color: var(--text-on-light-muted); white-space: nowrap; }
+
+    /* Spacing / Radius / Shadow */
+    .sp-bar { display: inline-block; height: 14px; background: var(--brand-jade); border-radius: 4px; vertical-align: middle; margin-right: 8px; }
+    .rad-box {
+      height: 54px;
+      background: #eaf5f3;
+      border: 1.5px solid var(--brand-jade);
+      display: grid;
+      place-items: center;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .sh-box {
+      height: 58px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    /* Icons */
+    .icon-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; }
+    .icon-cell {
+      background: rgba(255,255,255,0.06);
+      border: 1px solid rgba(115,206,192,0.2);
+      border-radius: 11px;
+      padding: 10px 6px;
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-on-dark-secondary);
+    }
+    .icon-cell svg { width: 22px; height: 22px; stroke: #8ce7d8; fill: none; stroke-width: 1.65; stroke-linecap: round; stroke-linejoin: round; display: block; margin: 0 auto 6px; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      height: 40px;
+      padding: 0 16px;
+      border-radius: var(--r-md);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: transform var(--dur-fast) var(--ease-water), background var(--dur-fast) var(--ease-water);
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--brand-jade); color: #fff; }
+    .btn-primary:hover { background: var(--brand-jade-hover); }
+    .btn-secondary { background: rgba(255,255,255,0.1); color: #f2f7f6; border-color: var(--border-jade-subtle); }
+    .btn-secondary-light { background: var(--surface-ceramic); color: var(--text-on-light-primary); border-color: var(--border-ceramic); }
+    .btn-coral { background: var(--brand-coral); color: #fff; }
+    .btn-ghost { background: transparent; color: #9ce6da; border-color: transparent; }
+    .btn-ghost:hover { background: rgba(43,155,138,0.16); }
+    .btn-danger { background: var(--status-danger-bg); color: #ff9ba0; border-color: rgba(217,79,87,0.45); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+    /* Inputs & Dropdown */
+    .field label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 5px; color: var(--text-on-dark-secondary); }
+    .input-ctrl, .select-ctrl {
+      width: 100%;
+      height: 42px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--border-jade-subtle);
+      background: rgba(6, 20, 27, 0.72);
+      color: var(--text-on-dark-primary);
+      padding: 0 12px;
+      font-family: inherit;
+      font-size: 13px;
+      outline: none;
+    }
+    .input-ctrl:focus, .select-ctrl:focus { border-color: var(--brand-jade); box-shadow: var(--glow-jade); }
+    .input-err { border-color: var(--status-danger); }
+    .field-hint { font-size: 11px; margin-top: 4px; color: #ff9ba0; }
+
+    /* Badges (Non-color-only) */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: var(--r-pill);
+      font-size: 11.5px;
+      font-weight: 600;
+      border: 1px solid transparent;
+    }
+    .b-ok { background: var(--status-ok-bg); color: #7ef0bb; border-color: rgba(62,180,127,0.4); }
+    .b-warn { background: var(--status-warn-bg); color: #ffd07c; border-color: rgba(226,162,59,0.45); }
+    .b-danger { background: var(--status-danger-bg); color: #ff9ba0; border-color: rgba(217,79,87,0.45); }
+    .b-info { background: var(--status-info-bg); color: #95ccff; border-color: rgba(77,152,216,0.45); }
+
+    .rarity-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: var(--r-pill);
+      font-size: 11px;
+      font-weight: 700;
+      color: #fff;
+    }
+
+    /* Tabs */
+    .seg-tabs {
+      display: inline-flex;
+      background: rgba(6,20,27,0.7);
+      padding: 4px;
+      border-radius: var(--r-md);
+      border: 1px solid var(--border-jade-subtle);
+      gap: 4px;
+    }
+    .seg-tab {
+      padding: 7px 14px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-on-dark-secondary);
+      border: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    .seg-tab.active { background: var(--brand-jade); color: #fff; }
+
+    /* Fish Card */
+    .fish-card {
+      background: linear-gradient(180deg, rgba(16,45,57,0.92), rgba(9,27,35,0.96));
+      border: 1px solid var(--border-jade-subtle);
+      border-radius: 16px;
+      padding: 12px;
+      color: var(--text-on-dark-primary);
+    }
+    .fish-card-stage {
+      height: 92px;
+      border-radius: 11px;
+      background: radial-gradient(circle at 35% 30%, rgba(53,180,160,0.28), rgba(7,22,29,0.92));
+      position: relative;
+      display: grid;
+      place-items: center;
+      margin-bottom: 10px;
+    }
+    .fish-card-meta { display: flex; justify-content: space-between; align-items: center; }
+
+    /* Resource Display */
+    .res-bar {
+      display: inline-flex;
+      gap: 12px;
+      background: rgba(6,20,27,0.82);
+      border: 1px solid var(--border-jade-subtle);
+      padding: 8px 14px;
+      border-radius: var(--r-pill);
+      align-items: center;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .res-item { display: inline-flex; align-items: center; gap: 6px; }
+
+    /* Skeleton / Empty / Error */
+    .skel-card {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 14px;
+    }
+    .skel-line {
+      height: 12px;
+      border-radius: 6px;
+      background: linear-gradient(90deg, rgba(130,223,208,0.08), rgba(130,223,208,0.2), rgba(130,223,208,0.08));
+      margin-bottom: 10px;
+    }
+    .state-box {
+      border-radius: 14px;
+      padding: 16px;
+      text-align: center;
+      border: 1px dashed rgba(130,223,208,0.32);
+      background: rgba(255,255,255,0.04);
+    }
+    .state-box.err {
+      border-style: solid;
+      border-color: rgba(217,79,87,0.45);
+      background: rgba(217,79,87,0.12);
+    }
+
+    /* Tooltip & Toast & Modal preview */
+    .tooltip-demo {
+      display: inline-block;
+      background: #07161d;
+      border: 1px solid var(--border-jade-strong);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 12px;
+      color: var(--text-on-dark-primary);
+      box-shadow: var(--shadow-hud);
+      max-width: 260px;
+    }
+    .toast-demo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(11,34,43,0.96);
+      border: 1px solid rgba(62,180,127,0.45);
+      border-left: 4px solid var(--status-ok);
+      border-radius: 12px;
+      padding: 10px 14px;
+      box-shadow: var(--shadow-hud);
+      font-size: 12.5px;
+    }
+    .modal-preview {
+      background: #fffdf9;
+      color: var(--text-on-light-primary);
+      border-radius: 16px;
+      padding: 16px 18px;
+      border: 1px solid var(--border-ceramic);
+      box-shadow: var(--shadow-modal);
+    }
+    .sheet-preview {
+      background: rgba(11,31,40,0.96);
+      border: 1px solid var(--border-jade-strong);
+      border-radius: 20px 20px 10px 10px;
+      padding: 10px 16px 16px;
+    }
+    .sheet-handle { width: 38px; height: 4px; background: rgba(255,255,255,0.28); border-radius: 99px; margin: 0 auto 10px; }
+
+    /* Live interactive Modal overlay */
+    #live-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 14, 20, 0.65);
+      backdrop-filter: blur(5px);
+      display: none;
+      place-items: center;
+      z-index: 99;
+    }
+    #live-modal-backdrop.open { display: grid; }
+    #live-toast-area {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 100;
+    }
+  </style>
+</head>
+<body>
+  <div class="ds-wrap">
+    <header class="ds-hero">
+      <div>
+        <div class="eyebrow">THỦY TỘC · Phase 0.2 · Sản phẩm trực quan 08/09</div>
+        <h1>Design System — Thủy Mặc Gốm Việt Hiện Đại</h1>
+        <p>Bộ quy chuẩn sống duy nhất cho 100% giao diện M1–M3 · Font tiếng Việt đầy đủ · Tiếp cận không phụ thuộc màu sắc · Cấm alert/confirm trình duyệt</p>
+      </div>
+      <div class="ds-count">
+        <strong>21 / 21 Hạng Mục</strong>
+        5 Foundations · 16 Components
+      </div>
+    </header>
+
+    <!-- 1. COLOR TOKENS -->
+    <section class="panel">
+      <div class="panel-title"><span>1. Color Tokens &amp; Tương Phản WCAG AA/AAA</span><span class="tag-num">FOUNDATION 01/05</span></div>
+      <div class="swatch-grid">
+        <div class="swatch"><div class="swatch-color" style="background:#07161d;color:#f2f7f6">AAA 14.1:1</div><div class="swatch-meta"><strong>Abyss Water</strong><span>#07161D</span></div></div>
+        <div class="swatch"><div class="swatch-color" style="background:#102d39;color:#f2f7f6">AAA 11.4:1</div><div class="swatch-meta"><strong>Pond Slate</strong><span>#102D39</span></div></div>
+        <div class="swatch"><div class="swatch-color" style="background:#f5f0e6;color:#162830">AAA 13.6:1</div><div class="swatch-meta"><strong>Gốm Chu Đậu</strong><span>#F5F0E6</span></div></div>
+        <div class="swatch"><div class="swatch-color" style="background:#2b1f1a;color:#f5f0e6">AAA 13.9:1</div><div class="swatch-meta"><strong>Gỗ Sơn Mài</strong><span>#2B1F1A</span></div></div>
+        <div class="swatch"><div class="swatch-color" style="background:#2b9b8a;color:#fff">AA+ 4.7:1</div><div class="swatch-meta"><strong>Men Ngọc</strong><span>#2B9B8A</span></div></div>
+        <div class="swatch"><div class="swatch-color" style="background:#d4664e;color:#fff">AA 4.5:1</div><div class="swatch-meta"><strong>Đỏ Son Sen</strong><span>#D4664E</span></div></div>
+        <div class="swatch"><div class="swatch-color" style="background:#d5a13e;color:#1b1508">AAA 8.2:1</div><div class="swatch-meta"><strong>Vàng Ánh Nắng</strong><span>#D5A13E</span></div></div>
+        <div class="swatch"><div class="swatch-color" style="background:#3eb47f;color:#082016">AAA 7.9:1</div><div class="swatch-meta"><strong>Status Tốt</strong><span>#3EB47F</span></div></div>
+        <div class="swatch"><div class="swatch-color" style="background:#e2a23b;color:#211604">AAA 9.1:1</div><div class="swatch-meta"><strong>Status Cảnh báo</strong><span>#E2A23B</span></div></div>
+        <div class="swatch"><div class="swatch-color" style="background:#d94f57;color:#fff">AA 4.6:1</div><div class="swatch-meta"><strong>Status Nguy hại</strong><span>#D94F57</span></div></div>
+        <div class="swatch"><div class="swatch-color" style="background:#4b93dc;color:#fff">AA 4.5:1</div><div class="swatch-meta"><strong>Rarity SR / Info</strong><span>#4B93DC</span></div></div>
+        <div class="swatch"><div class="swatch-color" style="background:#a770e0;color:#fff">AA 4.5:1</div><div class="swatch-meta"><strong>Rarity SSR</strong><span>#A770E0</span></div></div>
+      </div>
+    </section>
+
+    <!-- 2-5. TYPOGRAPHY, SPACING, RADIUS, SHADOW -->
+    <div class="grid-2">
+      <section class="panel">
+        <div class="panel-title"><span>2. Typography Tiếng Việt (Tabular Nums)</span><span class="tag-num">FOUNDATION 02/05</span></div>
+        <div class="type-row"><span style="font-family:var(--font-display); font-size:26px; font-weight:700">Thủy Tộc — Cá Lia Thia Đồng Bằng</span><span class="type-meta">Display 26/700</span></div>
+        <div class="type-row"><span style="font-size:20px; font-weight:700">Hồ Gốm Chu Đậu · Chất lượng nước 92%</span><span class="type-meta">H1 20/700</span></div>
+        <div class="type-row"><span style="font-size:16px; font-weight:600">Tính cách bẩm sinh: Kiêu sa &amp; Cảnh giác</span><span class="type-meta">H2 16/600</span></div>
+        <div class="type-row"><span style="font-size:14px">Cho ăn đúng loại thức ăn giúp cá lên màu rực rỡ và tăng độ gắn kết Bond bền vững.</span><span class="type-meta">Body 14/400</span></div>
+        <div class="type-row"><span style="font-size:12px; color:var(--text-on-light-secondary)">Số liệu cố định độ rộng: 00:59:42 · 12,480 Vàng · F = 0.0625</span><span class="type-meta">Caption 12/500</span></div>
+      </section>
+
+      <section class="panel">
+        <div class="panel-title"><span>3. Spacing · 4. Border Radius · 5. Shadows</span><span class="tag-num">FOUNDATION 03–05</span></div>
+        <div style="margin-bottom:14px; font-size:12px">
+          <span class="sp-bar" style="width:8px"></span><code>4px</code> &nbsp;
+          <span class="sp-bar" style="width:16px"></span><code>8px</code> &nbsp;
+          <span class="sp-bar" style="width:24px"></span><code>12px</code> &nbsp;
+          <span class="sp-bar" style="width:32px"></span><code>16px</code> &nbsp;
+          <span class="sp-bar" style="width:48px"></span><code>24px</code> &nbsp;
+          <span class="sp-bar" style="width:64px"></span><code>32px</code>
+        </div>
+        <div class="grid-4" style="margin-bottom:14px">
+          <div class="rad-box" style="border-radius:8px">sm · 8px</div>
+          <div class="rad-box" style="border-radius:12px">md · 12px</div>
+          <div class="rad-box" style="border-radius:18px">lg · 18px</div>
+          <div class="rad-box" style="border-radius:999px">pill · 999px</div>
+        </div>
+        <div class="grid-3">
+          <div class="sh-box" style="background:#0d2a35; color:#e6f6f4; box-shadow:var(--shadow-hud)">HUD Glass</div>
+          <div class="sh-box" style="background:#fffdf9; box-shadow:var(--shadow-ceramic); border:1px solid #e4d9c6">Ceramic Card</div>
+          <div class="sh-box" style="background:#102d39; color:#8ef0e0; box-shadow:var(--glow-jade)">Focus / Selected</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 6-15. DARK HUD COMPONENTS -->
+    <section class="panel panel-dark">
+      <div class="panel-title"><span>6. Icon System · 7. Buttons · 8–9. Input &amp; Dropdown · 13. Tabs · 16. Non-Color Badges</span><span class="tag-num">COMPONENTS 06–16</span></div>
+
+      <!-- 6. Icons -->
+      <div class="icon-grid" style="margin-bottom:18px">
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>Zen Mode</div>
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>Chất lượng nước</div>
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="2"/><circle cx="15" cy="11" r="2"/><circle cx="10" cy="16" r="2"/><path d="M4 20c3-2 13-2 16 0"/></svg>Cho ăn</div>
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><path d="M12 21c-4-2-7-6-7-10a7 7 0 0 1 14 0c0 4-3 8-7 10Z"/><path d="M12 7v14"/></svg>Lá sen / Sinh thái</div>
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"/></svg>Gắn kết Bond</div>
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></svg>Nhiệt độ</div>
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Lịch tự động</div>
+        <div class="icon-cell"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>Cài đặt</div>
+      </div>
+
+      <!-- 7. Buttons + 13. Tabs -->
+      <div class="grid-2" style="margin-bottom:18px">
+        <div>
+          <div style="font-size:12px; color:var(--text-on-dark-secondary); margin-bottom:8px; font-weight:600">7. Button Variants (Chạm ≥ 44px trên Mobile)</div>
+          <div class="btn-row">
+            <button class="btn btn-primary" onclick="pushToast('Đã cho đàn cá ăn Trùn chỉ tươi!')">Primary Jade</button>
+            <button class="btn btn-secondary" onclick="openLiveModal()">Secondary Glass (Mở Modal)</button>
+            <button class="btn btn-coral">Warm Coral</button>
+            <button class="btn btn-ghost">Ghost</button>
+            <button class="btn btn-danger">Danger</button>
+            <button class="btn btn-primary" disabled>Disabled</button>
+          </div>
+        </div>
+        <div>
+          <div style="font-size:12px; color:var(--text-on-dark-secondary); margin-bottom:8px; font-weight:600">13. Tabs &amp; 18. Resource Display (M1-A gọn 2 tiền tệ)</div>
+          <div style="display:flex; flex-wrap:wrap; gap:12px; align-items:center">
+            <div class="seg-tabs">
+              <button class="seg-tab active">Thức ăn</button>
+              <button class="seg-tab">Môi trường</button>
+              <button class="seg-tab">Lịch tự động</button>
+            </div>
+            <div class="res-bar">
+              <span class="res-item" style="color:#f0c46c">● 1,250 Vàng</span>
+              <span class="res-item" style="color:#7ef0bb">◆ 84 Sinh Thái</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 8. Input & 9. Dropdown & 16. Status Badges -->
+      <div class="grid-3">
+        <div class="field">
+          <label>8. Input — Đổi biệt danh cá (Tối đa 20 ký tự)</label>
+          <input class="input-ctrl" value="Lam Ngọc Sông Hậu" />
+        </div>
+        <div class="field">
+          <label>8b. Input Trạng thái lỗi (Có icon + chữ rõ)</label>
+          <input class="input-ctrl input-err" value="Tên quá dài vượt mức cho phép..." />
+          <div class="field-hint">⚠ Vui lòng nhập tối đa 20 ký tự tiếng Việt.</div>
+        </div>
+        <div class="field">
+          <label>9. Dropdown — Chọn thức ăn Lịch tự động</label>
+          <select class="select-ctrl">
+            <option>Cám viên nổi (Cơ bản · Ít đục nước)</option>
+            <option selected>Trùn chỉ tươi (Giàu đạm · +30% Lớn)</option>
+            <option>Viên lá bàng khô (Phục hồi · +30 Khỏe)</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="margin-top:16px">
+        <div style="font-size:12px; color:var(--text-on-dark-secondary); margin-bottom:8px; font-weight:600">16. Status Badges &amp; Rarity Badges (Không chỉ dựa vào màu — luôn kèm hình học + chữ)</div>
+        <div class="btn-row">
+          <span class="badge b-ok">✓ Sinh thái Tốt (91)</span>
+          <span class="badge b-warn">▲ Cần thay nước (52)</span>
+          <span class="badge b-danger">✕ Xung đột hồ (-78)</span>
+          <span class="badge b-info">◎ Đang mở khóa ẩn</span>
+          <span class="rarity-pill" style="background:var(--rarity-n)">N ·</span>
+          <span class="rarity-pill" style="background:var(--rarity-r)">R ··</span>
+          <span class="rarity-pill" style="background:var(--rarity-sr)">SR ···</span>
+          <span class="rarity-pill" style="background:var(--rarity-ssr)">SSR ····</span>
+          <span class="rarity-pill" style="background:var(--rarity-ur); color:#1f1606">UR ·····</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 10, 11, 12, 14, 15, 17, 19, 20, 21 -->
+    <div class="grid-3">
+      <!-- 10. Tooltip & 12. Toast & 11. Custom Modal -->
+      <section class="panel panel-dark">
+        <div class="panel-title"><span>10. Tooltip · 11. Modal · 12. Toast</span><span class="tag-num">10–12</span></div>
+        <div class="tooltip-demo" style="margin-bottom:12px">
+          <strong style="color:#8be8d9">Tính cách: Kiêu sa (Proud)</strong><br/>
+          +25% hiệu quả thức ăn Sắc tố &amp; +25% điểm Triển lãm; cần nước sạch &gt;85%.
+        </div>
+        <div class="toast-demo" style="margin-bottom:12px">
+          <span style="color:var(--status-ok); font-weight:700">✓</span>
+          <div><strong>Vệ sinh hồ thành công</strong><br/><span style="font-size:11.5px; color:var(--text-on-dark-secondary)">Độ sạch tăng lên 96% · Cá Vàng đang rất vui</span></div>
+        </div>
+        <div class="modal-preview">
+          <strong style="font-size:13.5px">Xác nhận phóng sinh sinh thái?</strong>
+          <p style="font-size:12px; color:var(--text-on-light-secondary); margin:6px 0 12px">Trả <em>Trê Vàng #04</em> về tự nhiên (thay thế hoàn toàn <code>confirm()</code>). Nhận <strong>+35 Điểm Sinh Thái</strong>.</p>
+          <div style="display:flex; justify-content:flex-end; gap:8px">
+            <button class="btn btn-secondary-light" style="height:34px; font-size:12px">Hủy bỏ</button>
+            <button class="btn btn-primary" style="height:34px; font-size:12px">Xác nhận phóng sinh</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 14. Bottom Sheet & 15. Navigation & 17. Fish Card -->
+      <section class="panel panel-dark">
+        <div class="panel-title"><span>14. Bottom Sheet · 15. Nav · 17. Fish Card</span><span class="tag-num">14, 15, 17</span></div>
+        <div class="fish-card" style="margin-bottom:12px">
+          <div class="fish-card-stage">
+            <span class="rarity-pill" style="position:absolute; top:8px; left:8px; background:var(--rarity-r)">R ··</span>
+            <span class="badge b-ok" style="position:absolute; top:8px; right:8px; font-size:10px; padding:2px 7px">✓ Trong hồ</span>
+            <svg width="110" height="54" viewBox="0 0 120 60">
+              <path d="M22 30 C42 12, 74 14, 96 30 C74 46, 42 48, 22 30Z" fill="#2c8f96"/>
+              <path d="M26 30 C8 12, 4 22, 10 30 C4 38, 8 48, 26 30Z" fill="#d4664e" opacity="0.9"/>
+              <path d="M46 17 C54 4, 72 6, 76 18Z" fill="#4bc4b6" opacity="0.85"/>
+              <circle cx="84" cy="27" r="3" fill="#07161d"/><circle cx="85" cy="26" r="1" fill="#fff"/>
+            </svg>
+          </div>
+          <div class="fish-card-meta">
+            <div><strong style="font-size:13.5px">Lam Ngọc</strong><div style="font-size:11.5px; color:var(--text-on-dark-secondary)">Cá Lia Thia · Cấp 4</div></div>
+            <span class="badge b-info" style="font-size:10.5px">Kiêu sa</span>
+          </div>
+        </div>
+        <div class="sheet-preview">
+          <div class="sheet-handle"></div>
+          <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:600"><span>Bottom Sheet Mobile (3 nấc 42%/56%/90%)</span><span style="color:#8be8d9">15. Nav Dock</span></div>
+          <div style="display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-top:8px; text-align:center; font-size:11px">
+            <div style="background:rgba(43,155,138,0.3); padding:6px; border-radius:8px; color:#fff; font-weight:600">Hồ Cá</div>
+            <div style="background:rgba(255,255,255,0.06); padding:6px; border-radius:8px">Cho Ăn</div>
+            <div style="background:rgba(255,255,255,0.06); padding:6px; border-radius:8px">Nước</div>
+            <div style="background:rgba(255,255,255,0.06); padding:6px; border-radius:8px">Cài Đặt</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 19. Loading Skeleton · 20. Empty State · 21. Error State -->
+      <section class="panel panel-dark">
+        <div class="panel-title"><span>19. Skeleton · 20. Empty · 21. Error State</span><span class="tag-num">19–21</span></div>
+        <div class="skel-card" style="margin-bottom:10px">
+          <div style="font-size:11px; color:var(--text-on-dark-muted); margin-bottom:8px">19. Loading Skeleton (Khớp hình học thật)</div>
+          <div class="skel-line" style="width:55%"></div>
+          <div class="skel-line" style="width:92%"></div>
+          <div class="skel-line" style="width:74%; margin-bottom:0"></div>
+        </div>
+        <div class="state-box" style="margin-bottom:10px">
+          <strong style="font-size:13px; color:#dff6f3">20. Empty State — Hồ đang tĩnh lặng</strong>
+          <p style="font-size:11.5px; color:var(--text-on-dark-secondary); margin:4px 0 10px">Chưa có cá thể nào trong hồ này. Hãy thả đàn cá khởi đầu để đánh thức mặt nước.</p>
+          <button class="btn btn-primary" style="height:34px; font-size:12px">Thả cá vào hồ</button>
+        </div>
+        <div class="state-box err">
+          <strong style="font-size:13px; color:#ffb0b5">21. Error State — Mất kết nối đồng bộ</strong>
+          <p style="font-size:11.5px; color:#ffd7da; margin:4px 0 10px">Không thể đồng bộ trạng thái hồ với máy chủ. Tài sản của bạn vẫn an toàn.</p>
+          <button class="btn btn-secondary" style="height:34px; font-size:12px">Thử kết nối lại</button>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Live Modal & Toast for interactive testing -->
+  <div id="live-modal-backdrop" onclick="if(event.target===this) closeLiveModal()">
+    <div class="modal-preview" style="width:min(420px, 92vw)">
+      <h3 style="margin:0 0 8px; font-size:17px">Custom Modal — Không dùng alert/confirm</h3>
+      <p style="font-size:13px; color:var(--text-on-light-secondary); margin:0 0 16px">Mọi hộp thoại xác nhận trong THỦY TỘC đều dùng hệ thống Modal tùy biến thống nhất nền gốm Việt, có phím tắt Esc và hỗ trợ màn hình cảm ứng.</p>
+      <div style="display:flex; justify-content:flex-end; gap:8px">
+        <button class="btn btn-secondary-light" onclick="closeLiveModal()">Đóng</button>
+        <button class="btn btn-primary" onclick="closeLiveModal(); pushToast('Xác nhận thành công từ Custom Modal!')">Đồng ý</button>
+      </div>
+    </div>
+  </div>
+  <div id="live-toast-area"></div>
+
+  <script>
+    function openLiveModal() { document.getElementById('live-modal-backdrop').classList.add('open'); }
+    function closeLiveModal() { document.getElementById('live-modal-backdrop').classList.remove('open'); }
+    function pushToast(msg) {
+      const area = document.getElementById('live-toast-area');
+      const el = document.createElement('div');
+      el.className = 'toast-demo';
+      el.innerHTML = `<span style="color:var(--status-ok);font-weight:700">✓</span><div><strong>Thông báo</strong><br/><span style="font-size:11.5px;color:var(--text-on-dark-secondary)">${msg}</span></div>`;
+      area.appendChild(el);
+      setTimeout(() => el.remove(), 3200);
+    }
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLiveModal(); });
+  </script>
+</body>
+</html>

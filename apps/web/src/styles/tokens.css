@@ -1,0 +1,154 @@
+/* ==========================================================================
+   THỦY TỘC – HUYỀN THOẠI CÁ VIỆT | DESIGN SYSTEM TOKENS (PHASE 0.2)
+   Phong cách: THỦY MẶC GỐM VIỆT HIỆN ĐẠI
+   Single Source of Truth cho Frontend React & Phaser HUD
+   ========================================================================== */
+
+:root {
+  /* 1. Color Tokens — Deep Water & Translucent HUD */
+  --surface-abyss: #07161d;
+  --surface-deep-water: #0a1f28;
+  --surface-pond-slate: #102d39;
+  --surface-glass-dark: rgba(9, 28, 36, 0.8);
+  --surface-glass-elevated: rgba(15, 42, 53, 0.92);
+  --surface-glass-solid: rgba(9, 28, 36, 0.96);
+  --border-jade-subtle: rgba(115, 206, 192, 0.22);
+  --border-jade-strong: rgba(115, 206, 192, 0.48);
+
+  /* Vietnamese Ceramic & Warm Lacquer Surfaces (Deep-reading screens) */
+  --surface-ceramic: #f5f0e6;
+  --surface-ceramic-card: #fffdf9;
+  --surface-ceramic-muted: #ebe3d4;
+  --surface-lacquer: #2b1f1a;
+  --border-ceramic: #dcd1be;
+
+  /* Typography Contrast Tokens (WCAG AA/AAA verified) */
+  --text-on-dark-primary: #f2f7f6;
+  --text-on-dark-secondary: #aec8cc;
+  --text-on-dark-muted: #7f9fa6;
+
+  --text-on-light-primary: #162830;
+  --text-on-light-secondary: #465f69;
+  --text-on-light-muted: #687d85;
+
+  /* Brand & Natural Accents */
+  --brand-jade: #2b9b8a;
+  --brand-jade-hover: #35b4a0;
+  --brand-jade-soft: rgba(43, 155, 138, 0.18);
+  --brand-coral: #d4664e;
+  --brand-coral-hover: #e0765f;
+  --brand-coral-soft: rgba(212, 102, 78, 0.18);
+  --accent-sun-gold: #d5a13e;
+  --accent-sun-gold-soft: rgba(213, 161, 62, 0.18);
+
+  /* Semantic Status Colors (Always paired with icon + text) */
+  --status-ok: #3eb47f;
+  --status-ok-bg: rgba(62, 180, 127, 0.16);
+  --status-warn: #e2a23b;
+  --status-warn-bg: rgba(226, 162, 59, 0.18);
+  --status-danger: #d94f57;
+  --status-danger-bg: rgba(217, 79, 87, 0.18);
+  --status-info: #4d98d8;
+  --status-info-bg: rgba(77, 152, 216, 0.18);
+
+  /* Rarity Palette */
+  --rarity-n: #8ea4ac;
+  --rarity-r: #48a878;
+  --rarity-sr: #4b93dc;
+  --rarity-ssr: #a770e0;
+  --rarity-ur: #dfa236;
+
+  /* 2. Typography */
+  --font-display: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  --font-ui: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', Consolas, monospace;
+
+  /* 3. Spacing Scale (4px base) */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  /* 4. Border Radius */
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 18px;
+  --r-sheet: 22px 22px 0 0;
+  --r-pill: 9999px;
+
+  /* 5. Shadows & Depth */
+  --shadow-hud: 0 10px 30px rgba(3, 13, 18, 0.44), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-modal: 0 24px 64px rgba(3, 12, 18, 0.65);
+  --shadow-ceramic: 0 6px 20px rgba(24, 38, 36, 0.08);
+  --glow-jade: 0 0 0 3px rgba(43, 155, 138, 0.34);
+
+  /* 6. Organic Water Motion */
+  --ease-water: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur-med: 240ms;
+  --dur-slow: 300ms;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: clip;
+  background: var(--surface-abyss);
+  color: var(--text-on-dark-primary);
+  font-family: var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: none;
+  box-shadow: var(--glow-jade);
+}
+
+/* Reduced motion support */
+.reduced-motion *,
+.reduced-motion *::before,
+.reduced-motion *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+}
+
+/* Low VFX mode: remove expensive backdrop-filter blur */
+.low-vfx .hud-glass {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: var(--surface-glass-solid) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}

@@ -1,0 +1,9 @@
+node_modules
+.pg-embedded
+.git
+dist
+docs
+design
+reports
+*.log
+.env

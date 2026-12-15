@@ -1,0 +1,74 @@
+# ============================================================================
+# THỦY TỘC – Full Commercial Stack (PostgreSQL 16 + Redis 7 + NestJS API + Nginx Web)
+# Run: docker compose -f infra/docker-compose.prod.yml up --build -d
+# ============================================================================
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: thuytoc-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-thuytoc}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-thuytoc_prod_change_me}
+      POSTGRES_DB: ${POSTGRES_DB:-thuytoc_db}
+    volumes:
+      - thuytoc_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-thuytoc} -d ${POSTGRES_DB:-thuytoc_db}"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  redis:
+    image: redis:7-alpine
+    container_name: thuytoc-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - thuytoc_redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: ..
+      dockerfile: apps/api/Dockerfile
+    container_name: thuytoc-api
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      API_PORT: 3001
+      DATABASE_URL: postgresql://${POSTGRES_USER:-thuytoc}:${POSTGRES_PASSWORD:-thuytoc_prod_change_me}@postgres:5432/${POSTGRES_DB:-thuytoc_db}?schema=public
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change_this_prod_access_secret_32chars_min}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change_this_prod_refresh_secret_32chars_min}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3001/api/v1/health || exit 1"]
+      interval: 10s
+      timeout: 4s
+      retries: 10
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+    container_name: thuytoc-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-8080}:80"
+
+volumes:
+  thuytoc_pgdata:
+  thuytoc_redisdata:

@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>THỦY TỘC – Huyền Thoại Cá Việt | Báo Cáo Thiết Kế & Kiến Trúc Phase 0 (V1.1)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+  <style>
+    :root {
+      --bg-deep: #091C24;
+      --bg-slate: #102B36;
+      --surface-ceramic: #FAF7F1;
+      --surface-card: #FFFFFF;
+      --border-soft: #DFD7C8;
+      --brand-jade: #1F8A7B;
+      --brand-jade-dark: #145F55;
+      --brand-coral: #C95B44;
+      --accent-amber: #B88424;
+      --text-main: #18272E;
+      --text-muted: #50656E;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      color: var(--text-main);
+      background: var(--surface-ceramic);
+      line-height: 1.65;
+      font-size: 14.5px;
+    }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 290px 1fr;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    aside.sidebar {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: linear-gradient(180deg, var(--bg-deep) 0%, var(--bg-slate) 100%);
+      color: #E7F0F2;
+      padding: 24px 18px;
+      border-right: 1px solid rgba(255,255,255,0.08);
+    }
+
+    .brand-badge {
+      padding-bottom: 18px;
+      margin-bottom: 18px;
+      border-bottom: 1px solid rgba(255,255,255,0.12);
+    }
+    .brand-badge .eyebrow {
+      font-size: 10.5px;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #7AD6C6;
+      font-weight: 600;
+    }
+    .brand-badge h1 {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 21px;
+      margin: 6px 0 4px;
+      color: #FFFFFF;
+      line-height: 1.25;
+    }
+    .brand-badge .sub {
+      font-size: 12px;
+      color: #A8C4CC;
+    }
+
+    .toc-title {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: #88A8B2;
+      margin: 0 0 10px;
+      font-weight: 600;
+    }
+    .toc-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .toc-list a {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      text-decoration: none;
+      color: #D2E3E8;
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      line-height: 1.35;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+    .toc-list a:hover {
+      background: rgba(47, 164, 147, 0.18);
+      color: #FFFFFF;
+    }
+    .nav-num {
+      flex-shrink: 0;
+      font-size: 10.5px;
+      font-weight: 700;
+      color: #7AD6C6;
+      background: rgba(47, 164, 147, 0.16);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .print-btn {
+      margin-top: 20px;
+      width: 100%;
+      background: var(--brand-jade);
+      color: #FFFFFF;
+      border: none;
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-family: inherit;
+      font-weight: 600;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    .print-btn:hover { background: #269B8A; }
+
+    /* Main Content */
+    main.content {
+      max-width: 1040px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 36px 46px 72px;
+    }
+
+    /* Cover Hero */
+    .cover {
+      background: linear-gradient(135deg, #091C24 0%, #113946 58%, #1C5A57 100%);
+      color: #F4EFE6;
+      border-radius: 16px;
+      padding: 40px 44px;
+      margin-bottom: 34px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 12px 30px rgba(9, 28, 36, 0.14);
+    }
+    .cover-pill {
+      display: inline-block;
+      background: rgba(122, 214, 198, 0.18);
+      border: 1px solid rgba(122, 214, 198, 0.45);
+      color: #8BE6D7;
+      font-size: 11.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 12px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+    .cover h1 {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 34px;
+      margin: 0 0 8px;
+      color: #FFFFFF;
+      line-height: 1.2;
+    }
+    .cover .subtitle {
+      font-size: 16px;
+      color: #CDE2E6;
+      margin: 0 0 24px;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .meta-item {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 10px 14px;
+    }
+    .meta-item .k {
+      display: block;
+      font-size: 10.5px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #93C9C1;
+      margin-bottom: 2px;
+    }
+    .meta-item .v {
+      font-size: 13px;
+      font-weight: 600;
+      color: #FFFFFF;
+    }
+
+    /* Typography */
+    h2.major-section {
+      font-family: 'Playfair Display', Georgia, serif;
+      font-size: 24px;
+      color: var(--bg-deep);
+      border-bottom: 2.5px solid var(--brand-jade);
+      padding-bottom: 8px;
+      margin: 44px 0 18px;
+      page-break-before: always;
+    }
+    .part-anchor:first-of-type + h2.major-section {
+      page-break-before: auto;
+    }
+    h3 {
+      font-size: 17.5px;
+      color: var(--brand-jade-dark);
+      margin: 26px 0 10px;
+    }
+    h4 {
+      font-size: 15px;
+      color: var(--brand-coral);
+      margin: 18px 0 8px;
+    }
+    p { margin: 0 0 12px; }
+    hr {
+      border: none;
+      border-top: 1px solid var(--border-soft);
+      margin: 28px 0;
+    }
+
+    ul, ol {
+      margin: 0 0 14px;
+      padding-left: 22px;
+    }
+    li { margin-bottom: 6px; }
+    .nested-list {
+      margin: 6px 0 4px;
+      padding-left: 20px;
+    }
+
+    code {
+      font-family: Consolas, 'Cascadia Code', monospace;
+      font-size: 0.87em;
+      background: #ECE6DA;
+      color: #164842;
+      padding: 1.5px 5px;
+      border-radius: 4px;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+    pre.code-block {
+      background: #0F232C;
+      color: #E3F0F3;
+      padding: 16px 18px;
+      border-radius: 10px;
+      overflow-x: auto;
+      font-size: 12.2px;
+      line-height: 1.5;
+      margin: 14px 0 18px;
+    }
+    pre.code-block code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      margin: 14px 0 20px;
+      border-radius: 10px;
+      border: 1px solid var(--border-soft);
+      background: var(--surface-card);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    thead th {
+      background: #123642;
+      color: #F4EFE6;
+      font-weight: 600;
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 2px solid var(--brand-jade);
+    }
+    tbody td {
+      padding: 9px 12px;
+      border-bottom: 1px solid #EAE3D7;
+      vertical-align: top;
+    }
+    tbody tr:nth-child(even) {
+      background: #FAF8F3;
+    }
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Diagrams & Callouts */
+    .diagram-box {
+      background: #FFFFFF;
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 18px;
+      margin: 16px 0 22px;
+      overflow-x: auto;
+      text-align: center;
+    }
+    .diagram-box svg {
+      max-width: 100%;
+      height: auto;
+    }
+    .callout {
+      background: #EDF7F5;
+      border-left: 4px solid var(--brand-jade);
+      padding: 12px 16px;
+      border-radius: 0 8px 8px 0;
+      margin: 14px 0;
+    }
+    .math-block {
+      background: #FFFFFF;
+      border: 1px dashed var(--border-soft);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin: 12px 0;
+      text-align: center;
+      overflow-x: auto;
+    }
+
+    @media screen and (max-width: 960px) {
+      .layout { grid-template-columns: 1fr; }
+      aside.sidebar { position: static; height: auto; }
+      main.content { padding: 20px 18px 48px; }
+      .meta-grid { grid-template-columns: 1fr; }
+    }
+
+    @media print {
+      @page { size: A4; margin: 13mm 11mm; }
+      body { background: #FFFFFF; font-size: 10.2pt; }
+      .layout { display: block; }
+      aside.sidebar { display: none !important; }
+      main.content { max-width: 100%; padding: 0; }
+      .cover {
+        padding: 28px 32px;
+        margin-bottom: 24px;
+        box-shadow: none;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .meta-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+      thead { display: table-header-group; }
+      thead th {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .table-wrap {
+        overflow: visible !important;
+        border: none;
+      }
+      table {
+        width: 100%;
+        table-layout: auto;
+        font-size: 8.6pt;
+        border: 1px solid var(--border-soft);
+      }
+      th, td {
+        padding: 6px 7px;
+        overflow-wrap: break-word;
+        word-break: normal;
+      }
+      td code {
+        overflow-wrap: anywhere;
+        word-break: break-word;
+      }
+      tr, .diagram-box {
+        break-inside: avoid;
+      }
+      h2, h3, h4 { break-after: avoid; }
+      pre.code-block {
+        font-size: 8.2pt;
+        line-height: 1.42;
+        white-space: pre-wrap;
+        word-break: break-word;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand-badge">
+        <div class="eyebrow">Hồ Sơ Kiến Trúc Phase 0</div>
+        <h1>THỦY TỘC</h1>
+        <div class="sub">Huyền Thoại Cá Việt · V1.1</div>
+      </div>
+      <div class="toc-title">Mục lục 10 Hạng Mục</div>
+      <ul class="toc-list">
+        <li><a href="#phan-1"><span class="nav-num">01</span><span>PHÂN TÍCH TÍNH KHẢ THI</span></a></li>
+<li><a href="#phan-2"><span class="nav-num">02</span><span>GAME DESIGN DOCUMENT (GDD) HOÀN CHỈNH</span></a></li>
+<li><a href="#phan-3"><span class="nav-num">03</span><span>TECHNICAL DESIGN DOCUMENT (TDD)</span></a></li>
+<li><a href="#phan-4"><span class="nav-num">04</span><span>DATABASE ERD & POSTGRESQL SCHEMA (42 BẢNG)</span></a></li>
+<li><a href="#phan-5"><span class="nav-num">05</span><span>CẤU TRÚC THƯ MỤC DỰ ÁN (MONOREPO)</span></a></li>
+<li><a href="#phan-6"><span class="nav-num">06</span><span>API SPECIFICATION (REST v1 & WEBSOCKET)</span></a></li>
+<li><a href="#phan-7"><span class="nav-num">07</span><span>UI/UX BLUEPRINT 2.5D & DESIGN SYSTEM</span></a></li>
+<li><a href="#phan-8"><span class="nav-num">08</span><span>DANH SÁCH ASSET CẦN SẢN XUẤT</span></a></li>
+<li><a href="#phan-9"><span class="nav-num">09</span><span>KẾ HOẠCH TRIỂN KHAI MVP (3 MILESTONE)</span></a></li>
+<li><a href="#phan-10"><span class="nav-num">10</span><span>RỦI RO KỸ THUẬT & PHƯƠNG ÁN XỬ LÝ</span></a></li>
+<li><a href="#phu-luc"><span class="nav-num">PL</span><span>Điểm cần chốt trước M1</span></a></li>
+      </ul>
+      <button class="print-btn" onclick="window.print()">In / Xuất PDF (A4)</button>
+    </aside>
+
+    <main class="content">
+      <section class="cover">
+        <div class="cover-pill">Phase 0 · Complete Design &amp; Architecture Package (10/10)</div>
+        <h1>THỦY TỘC – Huyền Thoại Cá Việt</h1>
+        <p class="subtitle">Báo Cáo Thiết Kế Game, Kiến Trúc Kỹ Thuật, Database ERD, UI/UX 2.5D &amp; Lộ Trình MVP V1.1</p>
+        <div class="meta-grid">
+          <div class="meta-item"><span class="k">Thể loại &amp; Đồ họa</span><span class="v">Aquarium Sim + Collection RPG · 2.5D</span></div>
+          <div class="meta-item"><span class="k">Stack Kỹ Thuật</span><span class="v">React + Phaser 3 · NestJS · Postgres · Redis</span></div>
+          <div class="meta-item"><span class="k">Quy mô Hệ Thống</span><span class="v">10 Loài Việt · 12 Tính Cách · 17 Modules · 42 Bảng</span></div>
+          <div class="meta-item"><span class="k">Lộ trình MVP</span><span class="v">3 Milestone (Prototype → Breeding → Battle/Market)</span></div>
+          <div class="meta-item"><span class="k">Ngày đóng gói</span><span class="v">15/12/2026</span></div>
+          <div class="meta-item"><span class="k">Trạng thái</span><span class="v">Hoàn tất Phase 0 · Chờ duyệt M1</span></div>
+        </div>
+      </section>
+
+      <div id="phan-1" class="part-anchor"></div>
+<h2 id="phan-1-phan-tich-tinh-kha-thi" class="major-section">PHẦN 1. PHÂN TÍCH TÍNH KHẢ THI</h2>
+<h3 id="1-1-danh-gia-tong-the-theo-5-truc">1.1. Đánh giá tổng thể theo 5 trục</h3>
+<div class="table-wrap"><table><thead><tr><th>Trục đánh giá</th><th>Mức khả thi</th><th>Nhận định kỹ thuật &amp; sản phẩm</th></tr></thead><tbody><tr><td><strong>Sản phẩm &amp; Thị trường (Product Fit)</strong></td><td><strong>Cao (8.5/10)</strong></td><td>Kết hợp <em>Aquarium Simulator</em> (thư giãn, gắn kết cảm xúc, ngắm cá) với <em>Collection RPG + Di truyền + Chợ tự do</em> đánh trúng khoảng trống chưa có sản phẩm thuần Việt chuẩn thương mại. Bản sắc cá Việt (Lia thia, Lóc, Rô đồng, Cá cờ thiên đường...) tạo khác biệt rõ rệt so với game nuôi cá phương Tây hoặc game thẻ tướng Trung Quốc.</td></tr><tr><td><strong>Kỹ thuật hệ thống (Technical)</strong></td><td><strong>Cao (8.5/10)</strong></td><td>Kiến trúc Modular Monolith trên <strong>NestJS + PostgreSQL (Prisma) + Redis</strong> cùng <strong>React + TypeScript + Phaser 3</strong> là stack chuẩn công nghiệp, cho phép chia sẻ code logic thuần (<code>packages/game-core</code>) giữa server và client mà vẫn giữ tuyệt đối quyền quyết định ở server (<em>Server-Authoritative</em>).</td></tr><tr><td><strong>Đồ họa 2.5D trên Web &amp; Mobile</strong></td><td><strong>Trung bình – Cao (7.5/10)</strong></td><td>Phaser 3 (WebGL + fallback Canvas) đạt 60 FPS tốt trên Web PC &amp; Mobile nếu áp dụng kỹ thuật <strong>2.5D Parallax Multi-layer + Procedural/Layered Skeletal Fish Rig + Water Caustic Shader nhẹ</strong>, thay vì render 3D nặng (Three.js/Babylon) hay xuất hàng nghìn frame sprite-sheet bitmap gây phình dung lượng tải.</td></tr><tr><td><strong>Vận hành Kinh tế &amp; Chống gian lận</strong></td><td><strong>Trung bình – Cao (7.5/10)</strong></td><td>Chợ tự do + Đấu giá + Giao dịch trực tiếp là vùng rủi ro cao nhất của mọi game online. Hoàn toàn kiểm soát được nếu thiết kế ngay từ ngày đầu <strong>Double-Entry Ledger</strong>, <strong>Asset Locking State Machine</strong>, <strong>Idempotency Key</strong>, và <strong>PostgreSQL Serializable / Row-level Locking (<code>FOR UPDATE</code>)</strong>.</td></tr><tr><td><strong>Nguồn lực &amp; Phạm vi MVP</strong></td><td><strong>Khả thi nếu kỷ luật theo Milestone (8/10)</strong></td><td>Toàn bộ 17 module + 10 loài + 30 biến thể + Auto Battle + Marketplace là khối lượng lớn. Việc chia chặt thành <strong>3 Milestone</strong> (M1: 3 loài + hồ + chăm sóc + tính cách cơ bản → M2: 10 loài + gacha + di truyền + tính cách đầy đủ → M3: Battle + Multiplayer + Chợ + Admin) là yếu tố sống còn để đảm bảo sản phẩm chạy thật ở từng chặng.</td></tr></tbody></table></div>
+<hr>
+<h3 id="1-2-hien-trang-moi-truong-phat-trien-thuc-te-tai-workspace-e-game-ca">1.2. Hiện trạng môi trường phát triển thực tế tại Workspace (<code>e:\game\ca</code>)</h3>
+<p>Qua kiểm tra trực tiếp môi trường cục bộ trước khi thiết kế:</p>
+<div class="table-wrap"><table><thead><tr><th>Thành phần</th><th>Trạng thái hiện tại</th><th>Đánh giá &amp; Yêu cầu trước Milestone 1</th></tr></thead><tbody><tr><td>Thư mục workspace <code>e:\game\ca</code></td><td>Trống (sẵn sàng khởi tạo monorepo sạch)</td><td>Tốt — không xung đột legacy code.</td></tr><tr><td>Node.js</td><td><code>v22.16.0</code> (LTS)</td><td>Đạt chuẩn cho NestJS, Vite, React, Prisma.</td></tr><tr><td>npm</td><td><code>10.9.2</code> (chạy qua <code>npm.cmd</code> do PowerShell ExecutionPolicy chặn <code>npm.ps1</code>)</td><td>Cần ghi chú chuẩn hóa chạy lệnh qua <code>npm.cmd</code> (hoặc kích hoạt <code>RemoteSigned</code> cho CurrentUser).</td></tr><tr><td>Git</td><td><code>2.54.0.windows.1</code></td><td>Sẵn sàng cho quản lý phiên bản &amp; branch theo Milestone.</td></tr><tr><td><strong>Docker / Docker Desktop</strong></td><td><strong>Chưa cài đặt</strong></td><td><strong>Điểm cần chốt trước M1:</strong> Kiến trúc mục tiêu dùng PostgreSQL + Redis trong Docker.</td></tr><tr><td><strong>PostgreSQL &amp; Redis cục bộ</strong></td><td><strong>Chưa cài đặt</strong></td><td><strong>Không chấp nhận dùng mock API hay <code>localStorage</code> thay DB.</strong> Cần cài Docker Desktop (khuyến nghị) HOẶC cài PostgreSQL 16 Windows + Memurai/Redis (hoặc dùng cloud PostgreSQL/Redis dev).</td></tr></tbody></table></div>
+<hr>
+<h3 id="1-3-phan-tich-kha-thi-cac-tru-cot-gameplay-dac-thu">1.3. Phân tích khả thi các trụ cột gameplay đặc thù</h3>
+<ol><li><strong>Hệ thống Tính cách cá 12 loại + Khí chất động + Tính cách ẩn:</strong><ul class="nested-list"><li><em>Thách thức:</em> Tránh rơi vào bẫy "gắn nhãn trang trí" (cosmetic label).</li><li><em>Giải pháp khả thi:</em> Biểu diễn tính cách thành <strong>Vector hành vi định lượng</strong> (<code>feedingAffinity</code>, <code>aggressionWeight</code>, <code>curiosityRadius</code>, <code>schoolingFactor</code>, <code>stressResilience</code>, <code>battleTargetPolicy</code>, <code>skillTriggerBias</code>, <code>exhibitionGrace</code>). Cả bộ mô phỏng AI bơi trong Phaser 3, bộ mô phỏng offline ở NestJS và bộ máy Auto Battle đều đọc trực tiếp cùng bộ trọng số này từ <code>packages/game-core</code>.</li></ul></li><li><strong>Mô phỏng cá phát triển khi Offline (Offline Catch-up Simulation):</strong><ul class="nested-list"><li><em>Thách thức:</em> Chạy cronjob mỗi phút cho 100.000 cá thể sẽ giết chết CPU và database.</li><li><em>Giải pháp khả thi:</em> Áp dụng mô hình <strong>Lazy Deterministic Catch-up Simulation</strong>. Khi người chơi mở hồ, thăm hồ bạn, cho ăn, lai tạo hoặc vào trận, server tính <code>deltaTime = now - last_simulated_at</code>, chia thành các bước rời rạc (ví dụ bước 15 phút, tối đa xử lý gộp đến 7 ngày), áp dụng lịch cho ăn tự động (<em>Auto-Feed Schedule</em>), cập nhật chất lượng nước, độ đói, sức khỏe, khí chất, tuổi trưởng thành trong <strong>1 transaction duy nhất</strong> và ghi lại <code>last_simulated_at = now</code>. Đạt độ chính xác toán học cao mà tải server bằng $O(1)$ theo người chơi đang hoạt động.</li></ul></li><li><strong>10 loài cá thuần Việt không dùng chung 1 khuôn đổi màu:</strong><ul class="nested-list"><li><em>Thách thức:</em> Sản xuất thủ công 10 loài × 6 animation × 3 biến thể hình thái = hàng trăm bộ asset nếu làm frame-by-frame truyền thống.</li><li><em>Giải pháp khả thi:</em> Thiết kế <strong>Hệ thống Rig 2.5D Đa Lớp theo Giải Phẫu Loài (Species Anatomy Rig)</strong> gồm tối thiểu 7–9 bộ phận tách biệt (đầu/râu, thân trên, thân dưới, vây lưng, vây ngực, vây bụng, vây hậu môn, đuôi, lớp hoa văn). Mỗi loài có <strong>bộ khung xương &amp; hình học riêng biệt hoàn toàn</strong> (ví dụ: Cá trê thân thuôn dẹp có 4 đôi râu dài uốn sóng; Cá lia thia vây xòe rộng dáng chiến binh; Cá vàng thân tròn đuôi bướm; Cá lóc thân dài đầu dẹt săn mồi). Biến thể màu sắc và hoa văn được render qua <strong>Shader / Multi-layer Tinting + Pattern Mask</strong>, giúp mở rộng loài #11+ chỉ bằng dữ liệu JSON + bộ texture bộ phận mới mà không cần sửa code gameplay.</li></ul></li><li><strong>Auto Battle 60–120 giây đồng bộ &amp; chống gian lận:</strong><ul class="nested-list"><li><em>Giải pháp khả thi:</em> <strong>Server-Authoritative Deterministic Tick Simulation</strong> chạy ở tần số <code>10 ticks/giây</code> (100 ms/tick) với PRNG có seed (<code>Mulberry32</code> / <code>Xoroshiro128**</code>). Trận đấu được mô phỏng xong trên server trong <code>&lt; 5 ms</code>, lưu kết quả + <code>battle_seed</code> + <code>timeline_events</code> vào PostgreSQL, trả về client để Phaser 3 phát lại (<em>playback</em>) mượt mà 60 FPS kèm hiệu ứng kỹ năng, hỗ trợ tua 1x/2x và xem Replay bất kỳ lúc nào.</li></ul></li></ol>
+<hr>
+<h3 id="ket-luan-tinh-kha-thi">Kết luận tính khả thi</h3>
+<p>Dự án <strong>THỦY TỘC – Huyền Thoại Cá Việt</strong> hoàn toàn <strong>KHẢ THI VỀ MẶT KỸ THUẬT VÀ THƯƠNG MẠI</strong> với kiến trúc Modular Monolith + Engine 2.5D Phaser 3 + Cơ sở dữ liệu PostgreSQL quan hệ chuẩn hóa. Điều kiện tiên quyết duy nhất về hạ tầng trước khi khởi động Milestone 1 là thiết lập môi trường <strong>PostgreSQL 16 + Redis 7 thật</strong> (ưu tiên qua Docker Desktop) để bảo đảm tuân thủ tuyệt đối nguyên tắc không dùng mock/localStorage.</p>
+<hr>
+<div id="phan-2" class="part-anchor"></div>
+<h2 id="phan-2-game-design-document-gdd-hoan-chinh" class="major-section">PHẦN 2. GAME DESIGN DOCUMENT (GDD) HOÀN CHỈNH</h2>
+<h3 id="1-tam-nhin-core-loop-7-triet-ly-thiet-ke">1. TẦM NHÌN, CORE LOOP &amp; 7 TRIẾT LÝ THIẾT KẾ</h3>
+<h4 id="1-1-tam-nhin-san-pham">1.1. Tầm nhìn sản phẩm</h4>
+<p><strong>THỦY TỘC</strong> là thế giới nuôi cá cảnh thuần Việt sống động, nơi mỗi con cá không phải là một thẻ bài vô hồn mà là một <strong>sinh thể có ngoại hình độc bản, tính cách bẩm sinh, khí chất biến đổi, phả hệ nhiều đời và mối quan hệ xã hội trong hồ</strong>. Người chơi có thể thư giãn ngắm đàn cá bơi lội, chăm sóc hệ sinh thái nước, lai tạo ra dòng cá mang dấu ấn trại giống của riêng mình, hoặc rèn luyện đội hình 3 cá bước vào đấu trường Auto Battle và giao thương tự do trên Chợ Thủy Tộc.</p>
+<h4 id="1-2-vong-lap-gameplay-core-meta-long-term-loops">1.2. Vòng lặp gameplay (Core / Meta / Long-term Loops)</h4>
+<div class="diagram-box"><div class="mermaid">flowchart LR
+    subgraph CoreLoop["Vòng lặp Ngắn hạn (5-15 phút/ngày)"]
+        A["Ngắm hồ 2.5D &amp; Kiểm tra sinh thái"] --&gt; B["Cho ăn &amp; Chăm sóc theo tính cách"]
+        B --&gt; C["Tăng Bond, Thể trạng &amp; Mở khóa Tính cách ẩn"]
+        C --&gt; D["Đấu PvE / Boss / Nhiệm vụ ngày"]
+        D --&gt; E["Nhận Vàng, Thức ăn, Vé Gacha, Điểm Sinh Thái"]
+        E --&gt; A
+    end
+    subgraph MetaLoop["Vòng lặp Trung hạn (Hàng tuần)"]
+        F["Gacha cá giống &amp; Sưu tầm biến thể"] --&gt; G["Lai tạo 8 gen &amp; Kiểm soát cận huyết"]
+        G --&gt; H["Nuôi cá con trưởng thành &amp; Khám phá phả hệ"]
+        H --&gt; I["Xây đội hình 3 cá khắc chế tính cách"]
+        I --&gt; J["Leo hạng PvP Ranked &amp; Triển lãm"]
+    end
+    subgraph SocialLoop["Vòng lặp Dài hạn (Thương mại &amp; Cộng đồng)"]
+        K["Xây dựng Dòng cá độc quyền (Signature Bloodline)"] --&gt; L["Giao dịch / Đấu giá trên Chợ Thủy Tộc"]
+        L --&gt; M["Thăm hồ bạn bè, Tặng thức ăn, Thách đấu"]
+        M --&gt; N["Nâng cấp Hồ cảnh quan Việt &amp; Sưu tầm 100% Bách Khoa"]
+    end
+    E --&gt; F
+    J --&gt; K</div></div>
+<h4 id="1-3-thuc-thi-7-triet-ly-thiet-ke">1.3. Thực thi 7 triết lý thiết kế</h4>
+<ol><li><strong>Thích ngắm cá ngay cả khi không chiến đấu:</strong> AI bơi 2.5D phân tầng độ sâu (đáy – giữa – mặt nước), tương tác khi chạm tay/con trỏ, bong bóng cảm xúc, ánh sáng caustic mặt nước và âm thanh suối/bong bóng êm dịu.</li><li><strong>Mỗi con cá có danh tính &amp; câu chuyện riêng:</strong> UUID duy nhất, biệt danh, ngày sinh, nguồn gốc (Gacha / Lai tạo tại trại ai / Quà khởi đầu), nhật ký trưởng thành, nhật ký biến đổi khí chất và cây phả hệ.</li><li><strong>Tạo dòng cá độc quyền:</strong> Kết hợp 8 nhóm gen (trội/lặn/đột biến) + nhãn dòng giống (<em>Bloodline Tag</em>) ghi nhận người lai tạo đầu tiên (<code>breeder_id</code>) cho phép người chơi nổi danh như nghệ nhân lai tạo cá Lia thia rồng hay Cá chép ngũ sắc.</li><li><strong>Độ hiếm không quyết định tất cả:</strong> Chênh lệch chỉ số gốc giữa <code>N</code> và <code>UR</code> bị giới hạn trần hợp lý (<code>N = 1.00x</code>, <code>R = 1.07x</code>, <code>SR = 1.14x</code>, <code>SSR = 1.22x</code>, <code>UR = 1.30x</code>). Gen <code>VitalGene</code>/<code>CombatGene</code> hạng S, Tính cách ẩn, Độ gắn kết <code>Bond</code>, Thể trạng <code>Condition</code> tối ưu và khắc chế đội hình có thể giúp một con cá R/SR thuần dưỡng đánh bại cá UR nuôi cẩu thả.</li><li><strong>Không Pay-to-Win:</strong> Ngọc không mua trực tiếp chỉ số sức mạnh; toàn bộ tài nguyên nuôi dưỡng, mảnh cá, vé gacha và gen hiếm đều đạt được qua gameplay, lai tạo và giao dịch chợ tự do.</li><li><strong>Dễ vào – Sâu khi gắn bó:</strong> 5 phút đầu chỉ cần thả cá, cho ăn, ngắm tương tác. Sau tuần 1 mở sâu vào cân bằng sinh thái hồ, khí chất, phả hệ 8 gen và chiến thuật Auto Battle theo hành vi tính cách.</li><li><strong>Bản sắc sinh vật &amp; văn hóa Việt Nam:</strong> 10 loài cá gắn liền ký ức sông ngòi, đồng ruộng và thú chơi cá cảnh Việt Nam; hồ trang trí bằng lũa tràm, đá tai mèo, sen súng, lục bình, gốm Bát Tràng / Chu Đậu và cơ chế "Phóng sinh sinh thái".</li></ol>
+<hr>
+<h3 id="2-the-gioi-10-loai-ca-thuan-viet-data-driven-config">2. THẾ GIỚI 10 LOÀI CÁ THUẦN VIỆT (DATA-DRIVEN CONFIG)</h3>
+<p>Mọi loài cá được nạp hoàn toàn từ dữ liệu cấu hình (<code>fish_species</code> &amp; <code>packages/game-data/species/*.json</code>). Thêm loài mới không phải sửa bất kỳ dòng code logic chiến đấu hay chăm sóc nào.</p>
+<h4 id="2-1-bang-tong-hop-10-loai-ca-khoi-dau">2.1. Bảng tổng hợp 10 loài cá khởi đầu</h4>
+<div class="table-wrap"><table><thead><tr><th>#</th><th>Mã loài (<code>species_id</code>)</th><th>Tên Việt &amp; Nguồn cảm hứng sinh học</th><th>Tầng bơi &amp; Hình thái 2.5D đặc trưng</th><th>Thông số môi trường tối ưu</th><th>Vai trò chiến đấu</th><th>Kỹ năng Chủ động (Active) &amp; Bị động (Passive)</th><th>Biến thể màu sắc &amp; hình thái (M2: 30+ biến thể)</th></tr></thead><tbody><tr><td>1</td><td><code>vn_lia_thia</code></td><td><strong>Cá Lia Thia</strong> (<em>Betta splendens / smaragdina</em> – cá chọi đồng bằng sông Cửu Long)</td><td>Tầng mặt–giữa; thân thon mảnh, vây lưng/hậu môn/đuôi xòe rộng lụa mềm, phồng mang khi kích động</td><td>25–29°C · WQ≥70 · ≥15L · Lãnh thổ cao</td><td><strong>Striker (Đấu sĩ đơn mục tiêu)</strong></td><td><strong>Chủ động – Phồng Mang Xung Kích:</strong> Lao tới cắn chí mạng mục tiêu thấp máu nhất, gây <em>Xuất huyết</em> 2 lượt.<br><strong>Bị động – Chiến Ý Đồng Bằng:</strong> Tăng +15% CRIT khi chiến đấu một mình hoặc khi máu &lt;50%.</td><td><em>Màu:</em> Xanh ánh kim đồng, Đỏ huyết long, Koi Nemo Việt.<br><em>Hình thái:</em> Đuôi Phướn (Veiltail), Đuôi Trăng (Halfmoon), Đuôi Vương Miện (Crowntail).</td></tr><tr><td>2</td><td><code>vn_ca_loc</code></td><td><strong>Cá Lóc</strong> (<em>Channa striata</em> – cá quả đồng ruộng, kẻ săn mồi đỉnh sinh thái nước ngọt)</td><td>Tầng đáy–giữa; thân hình trụ dài mạnh mẽ, đầu dẹt giống đầu rắn, hàm rộng, vây lưng kéo dài suốt thân</td><td>24–30°C · WQ≥55 · ≥45L · Ăn thịt (cẩn thận với cá nhỏ!)</td><td><strong>Bruiser / Assassin (Săn mồi bộc phát)</strong></td><td><strong>Chủ động – Đớp Chớp Nhoáng:</strong> Phục kích tăng tốc tức thì, gây sát thương lớn + <em>Choáng</em> 1.5s.<br><strong>Bị động – Bản Năng Săn Đêm:</strong> Gây thêm +18% sát thương lên mục tiêu có SPD thấp hơn hoặc đang dính debuff.</td><td><em>Màu:</em> Lóc đồng vằn nâu, Lóc bông ánh lam, Lóc hoàng kim (đột biến).<br><em>Hình thái:</em> Vây lưng cao, Thân dài lực lưỡng, Đầu vảy rồng.</td></tr><tr><td>3</td><td><code>vn_ro_dong</code></td><td><strong>Cá Rô Đồng</strong> (<em>Anabas testudineus</em> – nổi tiếng sức sống mãnh liệt, có cơ quan mê lộ leo bờ khi mưa)</td><td>Tầng giữa–đáy; thân bầu dục dày, vảy cứng ánh lục đồng, vây lưng có gai sắc, chấm đen sau nắp mang</td><td>22–31°C · WQ≥40 (rất khỏe) · ≥20L · Dễ thích nghi</td><td><strong>Vanguard / Tank (Tiên phong kiên cường)</strong></td><td><strong>Chủ động – Gai Lưng Phản Đòn:</strong> Dựng toàn bộ gai vây tạo giáp theo %HP và phản lại 30% sát thương nhận vào trong 5s.<br><strong>Bị động – Vượt Vũ Môn:</strong> 1 lần/trận khi HP tụt dưới 20%, hồi 18% HP và giải 1 hiệu ứng xấu.</td><td><em>Màu:</em> Rô mề xanh rêu, Rô đồng vàng nghệ, Rô bạch tạng mắt hồng.<br><em>Hình thái:</em> Gai lưng rậm, Thân tròn mập (Rô mề), Vảy giáp dày.</td></tr><tr><td>4</td><td><code>vn_ca_sac</code></td><td><strong>Cá Sặc</strong> (<em>Trichopodus trichopterus / pectoralis</em> – cá sặc rằn, sặc bướm miệt vườn Nam Bộ)</td><td>Tầng giữa; thân dẹt bên hình lá liễu, đặc trưng <strong>đôi vây bụng biến thành sợi râu mảnh dài</strong> để thăm dò</td><td>24–29°C · WQ≥65 · ≥25L · Ôn hòa, thích cây thủy sinh</td><td><strong>Controller (Khống chế &amp; Nhịp điệu)</strong></td><td><strong>Chủ động – Vũ Điệu Sợi Tơ:</strong> Quất dòng nước xoáy bằng đôi tia vây dài, làm <em>Giảm SPD</em> 25% và <em>Mất tập trung</em> 2 kẻ địch.<br><strong>Bị động – Cảm Ứng Dòng Chảy:</strong> Tăng RES +15% và +10% né tránh khi đứng sau đồng minh.</td><td><em>Màu:</em> Sặc bướm lam ngọc, Sặc rằn cổ điển, Sặc hoàng yến.<br><em>Hình thái:</em> Tia râu dài đôi, Vây lưng lụa cong, Thân ánh xà cừ.</td></tr><tr><td>5</td><td><code>vn_ca_bong</code></td><td><strong>Cá Bống</strong> (<em>Oxyeleotris marmorata / Glossogobius</em> – cá bống tượng, bống cát gắn với ca dao Việt)</td><td>Tầng đáy; đầu to tròn, mắt nhô cao quan sát lên trên, hai vây lưng tách biệt, đậu trên đá/lũa cực đáng yêu</td><td>23–28°C · WQ≥65 · ≥25L · Đáy hồ có đá/hang trú</td><td><strong>Disruptor / Ambush Tank (Phục kích đáy hồ)</strong></td><td><strong>Chủ động – Bùn Cát Che Mắt:</strong> Quẫy cát đáy tạo màn sương giảm độ chính xác đối thủ và <em>Khiêu khích</em> 3s.<br><strong>Bị động – Ẩn Mình Đáy Sông:</strong> Giảm 20% sát thương nhận vào trong 12 giây đầu trận hoặc khi đứng yên nạp kỹ năng.</td><td><em>Màu:</em> Bống cát vân đá, Bống tượng cẩm thạch, Bống dừa vây đỏ.<br><em>Hình thái:</em> Mắt lồi ngọc, Vây ngực quạt rộng, Đốm cẩm thạch sâu.</td></tr><tr><td>6</td><td><code>vn_bay_mau</code></td><td><strong>Cá Bảy Màu</strong> (<em>Poecilia reticulata</em> – dòng thuần dưỡng phổ biến khắp mọi nhà Việt Nam, bơi đàn rực rỡ)</td><td>Tầng mặt; thân nhỏ nhắn linh hoạt, đuôi tam giác/quạt rực sắc cầu vồng, bơi theo đàn tạo sinh khí</td><td>22–28°C · WQ≥70 · ≥15L · Sống đàn rất tốt</td><td><strong>Support / Speed Buffer (Hỗ trợ tốc độ)</strong></td><td><strong>Chủ động – Sóng Sắc Cầu Vồng:</strong> Bơi lượn lan tỏa ánh sáng tăng +20% SPD và hồi nhẹ HP cho cả đội hình trong 5s.<br><strong>Bị động – Sức Mạnh Bầy Đàn:</strong> Mỗi đồng minh còn sống tăng thêm +6% tốc độ hồi năng lượng kỹ năng.</td><td><em>Màu:</em> Full Red Việt, Rồng Xanh (Blue Dragon), Cờ Đỏ Sao Vàng (dòng lai quý).<br><em>Hình thái:</em> Đuôi Quạt (Delta), Đuôi Tai Voi (Dumbo Ear), Đuôi Kiếm (Swordtail).</td></tr><tr><td>7</td><td><code>vn_ca_chep</code></td><td><strong>Cá Chép</strong> (<em>Cyprinus carpio</em> – biểu tượng Cá Chép Hóa Rồng, ông Công ông Táo và ao làng Bắc Bộ)</td><td>Tầng giữa–đáy; thân dày uy nghi, vảy lớn đều tăm tắp, có 2 cặp râu ngắn quanh miệng, dáng bơi khoan thai</td><td>18–27°C · WQ≥75 · ≥50L · Cần hồ rộng &amp; lọc mạnh</td><td><strong>Core Bruiser / Leader (Chủ lực toàn diện)</strong></td><td><strong>Chủ động – Long Môn Sóng Lớn:</strong> Tạo cột nước cuộn gây sát thương diện rộng và tăng +12% ATK cho đồng minh.<br><strong>Bị động – Khí Chất Hóa Rồng:</strong> Mỗi lần đồng minh hoặc bản thân tung kỹ năng, tích 1 tầng <em>Long Khí</em> (tối đa 5 tầng, tăng ATK &amp; DEF).</td><td><em>Màu:</em> Chép đỏ son sông Hồng, Chép Tam Sắc (Sanke Việt), Chép Bạch Kim ánh vàng.<br><em>Hình thái:</em> Vây Bướm dài (Butterfly), Vảy Gương (Doitsu), Đầu Đỏ Tròn (Tancho).</td></tr><tr><td>8</td><td><code>vn_ca_vang</code></td><td><strong>Cá Vàng</strong> (<em>Carassius auratus</em> – thú chơi cá cảnh truyền thống trong chậu sành/bể kính Việt)</td><td>Tầng giữa; thân bầu tròn phúc hậu, đuôi kép chia thùy thướt tha, chuyển động lắc lư uyển chuyển</td><td>18–25°C · WQ≥75 · ≥35L · Ưa nước mát, sạch</td><td><strong>Healer / Aura Support (Hồi phục &amp; Tịnh hóa)</strong></td><td><strong>Chủ động – Ngọc Lộ Dưỡng Sinh:</strong> Phun chuỗi bong bóng ánh kim hồi HP cho đồng minh thấp máu nhất và giải 1 debuff.<br><strong>Bị động – Phúc Khí An Hòa:</strong> Giảm 10% sát thương chí mạng mà toàn đội phải chịu; tăng điểm Triển lãm.</td><td><em>Màu:</em> Cam hoàng kim, Đỏ trắng Lưu Kim, Ngũ hoa (Calico).<br><em>Hình thái:</em> Đuôi Bướm 3 thùy, Bướu Đầu Lân (Oranda), Mắt Bóng Nước nhẹ.</td></tr><tr><td>9</td><td><code>vn_thien_duong</code></td><td><strong>Cá Thiên Đường</strong> (<em>Macropodus opercularis</em> – cá cờ bản địa Việt Nam, một trong những loài cá cảnh đầu tiên của thế giới có nguồn gốc Đông Á/Việt Nam)</td><td>Tầng mặt–giữa; thân dẹt có sọc đứng đỏ-lam xen kẽ rực rỡ, vây lưng &amp; vây hậu môn kéo nhọn dài, đuôi chẻ đôi như ngọn cờ</td><td>20–29°C · WQ≥60 · ≥20L · Khỏe, có cá tính mạnh</td><td><strong>Tactical Striker / Debuffer (Đấu sĩ chiến thuật)</strong></td><td><strong>Chủ động – Kỳ Vây Liệt Phong:</strong> Xoay thân phóng luồng khí nước xuyên mục tiêu, gây <em>Phá Giáp</em> (-25% DEF) 4s.<br><strong>Bị động – Hồn Cờ Bản Địa:</strong> Khi tung kỹ năng, nhận 1 lớp khiên hấp thụ sát thương và tăng tốc độ đánh tiếp theo.</td><td><em>Màu:</em> Cờ Đỏ Lam cổ điển, Cờ Đen Huyền (Concolor), Cờ Bạch Kim.<br><em>Hình thái:</em> Đuôi Chẻ Nhọn dài, Sọc Cờ sắc nét, Tia vây phượng.</td></tr><tr><td>10</td><td><code>vn_ca_tre</code></td><td><strong>Cá Trê</strong> (<em>Clarias macrocephalus</em> – cá trê vàng đồng bằng, sống tầng đáy, có 4 đôi râu dài đặc trưng)</td><td>Tầng đáy; da trơn bóng không vảy, thân thuôn dài uốn lượn kiểu lươn nhẹ, đầu dẹt với <strong>4 cặp râu dài</strong> quét đáy tìm thức ăn</td><td>22–31°C · WQ≥45 · ≥35L · Khỏe, ưa bóng râm/lũa</td><td><strong>Sustain Tank / Drain Bruiser (Hút máu &amp; Lì đòn)</strong></td><td><strong>Chủ động – Bão Râu Quét Đáy:</strong> Quật mạnh 8 sợi râu gây sát thương 2 mục tiêu tuyến đầu và hồi lại 35% sát thương gây ra thành HP.<br><strong>Bị động – Da Trơn Khó Bắt:</strong> Giảm 30% thời lượng hiệu ứng <em>Choáng/Trói</em> và tự hồi 2% HP mỗi 5 giây.</td><td><em>Màu:</em> Trê vàng đồng bằng, Trê đen tuyền, Trê bạch ngọc (hiếm).<br><em>Hình thái:</em> Râu dài uyển chuyển, Da ánh kim mượt, Vây lưng liền dải.</td></tr></tbody></table></div>
+<h4 id="2-2-chuan-phan-bo-loai-cho-cac-milestone">2.2. Chuẩn phân bổ loài cho các Milestone</h4>
+<ul><li><strong>Milestone 1 (3 loài đại diện 3 tầng nước &amp; 3 hình thái giải phẫu khác hẳn nhau):</strong><ol class="nested-list"><li><code>vn_lia_thia</code> (<strong>Cá Lia Thia</strong> – tầng mặt/giữa, vây lụa, tính cách rõ rệt).</li><li><code>vn_ca_vang</code> (<strong>Cá Vàng</strong> – tầng giữa, thân tròn đuôi kép, ôn hòa dễ quan sát ăn/ngắm).</li><li><code>vn_ca_tre</code> (<strong>Cá Trê</strong> – tầng đáy, da trơn 4 cặp râu dài, chứng minh rõ rệt 100% không dùng chung khuôn cá đổi màu!).</li></ol></li><li><strong>Milestone 2:</strong> Mở đủ cả <strong>10 loài</strong> và tối thiểu <strong>30 biến thể ngoại hình</strong> (3 biến thể chuẩn/hiếm mỗi loài).</li></ul>
+<hr>
+<h3 id="3-he-thong-ca-the-doc-lap-fish-instance">3. HỆ THỐNG CÁ THỂ ĐỘC LẬP (FISH INSTANCE)</h3>
+<p>Mỗi con cá có <code>fish_id</code> (UUID v7), chỉ thuộc 1 <code>owner_id</code> tại mọi thời điểm.</p>
+<ul><li><strong>Thuộc tính lõi:</strong> <code>fish_id</code>, <code>species_id</code>, <code>owner_id</code>, <code>breeder_id</code>, <code>nickname</code>, <code>rarity</code> (<code>N/R/SR/SSR/UR</code>), <code>level</code> (1–50), <code>xp</code>, <code>age_hours</code>, <code>life_stage</code> (<code>FRY</code> 0–24h, <code>JUVENILE</code> 24–72h, <code>ADULT</code> 72h+, <code>ELDER</code> &gt;2160h – không chết già mà thành cá lão luyện tăng điểm Triển lãm!), <code>gender</code> (<code>MALE</code>, <code>FEMALE</code>), <code>fertility_charges</code> (3–6 lần tùy loài/rarity), <code>breeding_cooldown_until</code>.</li><li><strong>Chỉ số sinh học động (0–100):</strong><ul class="nested-list"><li><code>health</code>: Sức khỏe tổng thể (sàn an toàn khi offline: không tụt dưới <code>15</code>, không bao giờ chết vĩnh viễn).</li><li><code>hunger</code>: Độ no (<code>100</code> = no đủ, <code>0</code> = đói lả; tụt theo tốc độ trao đổi chất loài + tính cách).</li><li><code>mood</code>: Tâm trạng (chịu tác động bởi môi trường, tương tác người chơi, quan hệ với bạn cùng hồ).</li><li><code>condition</code>: Thể trạng tổng hợp (trung bình có trọng số của <code>health</code>, <code>hunger</code>, <code>mood</code>, <code>water_quality</code> — ảnh hưởng trực tiếp tới 85%–110% hiệu suất chiến đấu và tốc độ lên màu).</li><li><code>bond</code> (0–1000, chia 5 mốc <em>Xa lạ → Quen hơi → Tin cậy → Gắn bó → Tri kỷ</em>): tăng khi cho ăn đúng sở thích, vuốt ve/tương tác, giữ hồ sạch, mang đi thi đấu. Mốc <em>Tri kỷ</em> mở khóa danh hiệu và +8% chỉ số tổng.</li></ul></li><li><strong>Chống nhân bản:</strong> Mọi thao tác chuyển chủ sở hữu, lai tạo, đăng chợ, vào trận đều kiểm tra trạng thái khóa (<code>lock_state</code>: <code>FREE</code>, <code>MARKET</code>, <code>AUCTION</code>, <code>TRADE</code>, <code>BATTLE</code>, <code>BREEDING</code>) trong transaction mức nguyên tử.</li></ul>
+<hr>
+<h3 id="4-he-thong-tinh-cach-ca-signature-feature">4. HỆ THỐNG TÍNH CÁCH CÁ (SIGNATURE FEATURE)</h3>
+<p>Mỗi cá thể mang cấu trúc 4 lớp tính cách hoàn chỉnh:</p>
+<ol><li><strong>Tính cách bẩm sinh chính (<code>primary_personality</code>):</strong> 1 trong 12 tính cách cơ bản, cố định suốt đời (có thể sinh biến thể hiếm <em>Exalted</em> từ di truyền).</li><li><strong>Đặc điểm tính cách phụ (<code>secondary_trait</code>):</strong> 1 trong 12 tính cách (khác chính) với cường độ <code>40%</code>, tạo ra $12 \times 11 = 132$ tổ hợp tính cách nền.</li><li><strong>Khí chất hiện tại (<code>current_temperament</code>):</strong> Hệ tọa độ 2 trục liên tục <code>[-100, +100]</code> gồm:<ul class="nested-list"><li><strong>Trục Năng lượng (<code>vitality_axis</code>):</strong> <em>Ủ rũ (-100)</em> ↔ <em>Điềm đạm (0)</em> ↔ <em>Hưng phấn (+100)</em></li><li><strong>Trục Xã hội (<code>social_axis</code>):</strong> <em>Cảnh giác/Căng thẳng (-100)</em> ↔ <em>Cân bằng (0)</em> ↔ <em>Hòa hợp/Tin cậy (+100)</em></li><li>Khí chất bị <strong>giới hạn độ lệch (Bounded Drift)</strong> quanh "điểm neo bẩm sinh" của tính cách chính ($\pm 45$ điểm) để một con cá <em>Nhút nhát</em> có thể trở nên <em>Dạn dĩ ấm áp</em> khi được chăm tốt, nhưng không bao giờ biến thành kẻ <em>Hung hăng điên cuồng</em>. Mọi lần chuyển ngưỡng khí chất đều ghi vào <code>personality_history</code>.</li></ul></li><li><strong>Tính cách ẩn (<code>hidden_trait</code>):</strong> Xác suất xuất hiện ở <strong>mọi cấp hiếm</strong> (<code>N: 18%</code>, <code>R: 20%</code>, <code>SR: 22%</code>, <code>SSR: 25%</code>, <code>UR: 28%</code> — cố tình giữ tỷ lệ cao ở N/R để người chơi có cơ hội tìm thấy "cá bình dân thiên tài"!). Ban đầu ở trạng thái <code>LOCKED</code>, được khai mở khi hoàn thành điều kiện tự nhiên (đạt Bond mốc 2, thắng 5 trận, trải qua 3 lần thay đổi khí chất tích cực, hoặc ăn đúng thức ăn yêu thích 10 lần). Ví dụ 8 tính cách ẩn tiêu biểu: <em>Bất Khuất</em> (tăng DEF khi máu thấp), <em>Thần Tốc Bẩm Sinh</em> (+10% SPD), <em>Nhạy Cảm Môi Trường</em> (+25% điểm Sinh Thái khi nước &gt;90), <em>Linh Hồn Triển Lãm</em> (+20% điểm sắc đẹp), <em>Thủ Lĩnh Đàn</em> (+6% Mood cho cả hồ), <em>Bậc Thầy Học Lỏm</em> (+25% tốc độ học kỹ năng), <em>Tâm Thái Tĩnh Lặng</em> (miễn nhiễm giảm Mood do chật chội), <em>Sát Thủ Ngầm</em> (+12% CRIT lên mục tiêu full máu).</li></ol>
+<h4 id="4-1-ma-tran-tac-dong-gameplay-dinh-luong-cua-12-tinh-cach-co-ban">4.1. Ma trận tác động gameplay định lượng của 12 Tính cách cơ bản</h4>
+<div class="table-wrap"><table><thead><tr><th>#</th><th>Tính cách</th><th>Tiếp nhận thức ăn</th><th>Phản ứng chăm sóc</th><th>Hòa hợp bạn hồ</th><th>Thích nghi môi trường</th><th>Tốc độ lên kỹ năng</th><th>Hành vi Auto Battle (AI Policy)</th><th>Điểm Triển lãm</th><th>Tốc độ tăng Bond</th></tr></thead><tbody><tr><td>1</td><td><strong>Aggressive (Hung hăng)</strong></td><td>Ăn nhanh, tranh mồi (+15% đạm hiệu quả)</td><td>Quẫy mạnh nếu chạm đột ngột; thích tương tác năng động</td><td>Kém (-20 với cá Nhút nhát/Hung hăng khác)</td><td>Trung bình</td><td>+10% kỹ năng công</td><td>Ưu tiên đánh mục tiêu yếu máu/gần nhất; <strong>+10% ATK, -5% DEF</strong></td><td>-5% thanh lịch, +15% uy dũng</td><td>Chậm ban đầu (-10%), tăng mạnh khi thắng trận</td></tr><tr><td>2</td><td><strong>Shy (Nhút nhát)</strong></td><td>Đợi cá khác ăn xong mới ăn; cần rải mồi gần cây</td><td>Rút vào bụi cây khi mới nuôi; cực tin tưởng khi Bond cao</td><td>Tốt với cá Điềm tĩnh/Thân thiện; stress với Hung hăng</td><td>Nhạy cảm với mật độ cao (-15% nếu thiếu cây)</td><td>+10% kỹ năng né/thủ</td><td>Giữ khoảng cách an toàn; ưu tiên né &amp; tự bảo vệ; <strong>+12% RES</strong></td><td>+10% duyên dáng khi Mood &gt;80</td><td>Chậm (-15%) nhưng không tụt Bond nhanh</td></tr><tr><td>3</td><td><strong>Energetic (Hiếu động)</strong></td><td>Đói nhanh hơn +20%; rất thích mồi sống</td><td>Bơi vòng tròn đón người chơi mỗi khi mở hồ</td><td>Tốt với Hiếu động/Tò mò; làm phiền cá Điềm tĩnh nhẹ</td><td>Ưa hồ rộng &amp; có dòng chảy lọc mạnh</td><td>+12% tốc độ hồi chiêu kinh nghiệm</td><td>Hành động sớm; tích nộ nhanh hơn <strong>+10% SPD, +8% Energy Gain</strong></td><td>+10% sinh khí</td><td>Nhanh (+15%)</td></tr><tr><td>4</td><td><strong>Calm (Điềm tĩnh)</strong></td><td>Ăn từ tốn, hấp thụ dưỡng chất đều (+10% hồi phục)</td><td>Luôn phản ứng ổn định, ít stress khi vệ sinh hồ</td><td>Rất tốt (+15 hòa hợp toàn hồ, giảm xung đột)</td><td>Cao (+15% chịu biến động nhiệt độ/nước)</td><td>+15% kỹ năng kiểm soát &amp; hỗ trợ</td><td>Giữ kỹ năng đến thời điểm tối ưu (không xả chiêu lãng phí); <strong>+8% DEF, +8% RES</strong></td><td>+15% phong thái</td><td>Ổn định (+5%)</td></tr><tr><td>5</td><td><strong>Curious (Tò mò)</strong></td><td>Thích thử nhiều loại thức ăn (+15% hiệu quả khi đổi món)</td><td>Bơi sát kính/con trỏ chuột, dễ kích hoạt sự kiện nhỏ</td><td>Tốt với hầu hết loài trừ cá quá Lãnh thổ</td><td>Thích hồ nhiều trang trí đa dạng (+10% Mood)</td><td>+10% khám phá tính cách ẩn nhanh hơn</td><td>Nhắm mục tiêu đang có buff hoặc đang vận chiêu để ngắt nhịp; <strong>+8% CRIT</strong></td><td>+10% tương tác</td><td>Nhanh (+20% khi tương tác trực tiếp)</td></tr><tr><td>6</td><td><strong>Friendly (Thân thiện)</strong></td><td>Nhường mồi, thích ăn theo đàn</td><td>Cực vui khi được bạn bè tới thăm hồ &amp; tặng thức ăn</td><td>Xuất sắc (+25 điểm quan hệ, tăng Mood cho cá bên cạnh)</td><td>Giảm Mood nhẹ nếu nuôi cô độc 1 mình</td><td>+15% kỹ năng hỗ trợ đồng đội</td><td>Ưu tiên che chắn hoặc buff/hồi máu đồng minh máu thấp nhất; <strong>+12% hiệu lực Heal/Buff</strong></td><td>+10% hài hòa</td><td>Rất nhanh (+25%)</td></tr><tr><td>7</td><td><strong>Territorial (Lãnh thổ)</strong></td><td>Bảo vệ góc ăn riêng; hiệu quả cao nếu đủ không gian</td><td>Rất trung thành bảo vệ hồ khi có khách lạ thăm</td><td>Xung đột mạnh với cá cùng tầng nước nếu hồ &lt; ngưỡng L/con</td><td>Cần ít nhất 1 vật trang trí/hang để đánh dấu lãnh thổ</td><td>+10% kỹ năng phản kích</td><td>Nếu bị đánh sẽ đánh trả mục tiêu vừa tấn công mình (<strong>+15% sát thương phản kích</strong>)</td><td>+12% thần thái bá chủ</td><td>Trung bình (+0%, +15% nếu có hang riêng)</td></tr><tr><td>8</td><td><strong>Gluttonous (Tham ăn)</strong></td><td>Ăn gấp 1.3x khẩu phần; tăng trưởng kích thước nhanh +20%</td><td>Đòi ăn liên tục; tăng Mood cực mạnh ngay khi thả mồi</td><td>Dễ tranh mồi làm cá Nhút nhát đói (cần cho ăn nhiều điểm)</td><td>Thải bioload cao hơn +15% (cần lọc tốt)</td><td>Chậm hơn -5% nếu đang đói, bình thường khi no</td><td>Đang no &gt;80% nhận <strong>+12% Max HP</strong>; đói &lt;30% giảm -10% SPD</td><td>+8% thân hình mũm mĩm (hợp Cá Vàng/Chép)</td><td>Rất nhanh khi cho ăn (+30% từ feeding)</td></tr><tr><td>9</td><td><strong>Resilient (Bền bỉ)</strong></td><td>Chấp nhận cả thức ăn cơ bản mà ít giảm Condition</td><td>Hồi phục sức khỏe sau trận đấu hoặc bệnh nhanh +25%</td><td>Trung tính, ít bị ảnh hưởng bởi thái độ cá khác</td><td>Xuất sắc (+30% chống chịu nước bẩn/nhiệt lệch)</td><td>+10% kỹ năng sinh tồn</td><td>Khi HP &lt;35% tự tăng <strong>+15% DEF &amp; giảm 20% thời gian khống chế</strong></td><td>Trung bình</td><td>Bền vững (+10%)</td></tr><tr><td>10</td><td><strong>Proud (Kiêu sa)</strong></td><td>Kén ăn: giảm -10% hiệu quả thức ăn cơ bản, +25% thức ăn Sắc tố/Đặc biệt</td><td>Chỉ tăng mạnh Mood khi nước sạch &gt;85 và hồ đẹp</td><td>Không thích chung hồ với cá quá ồn ào/bẩn</td><td>Đòi hỏi cao (nước sạch &amp; cảnh quan đẹp)</td><td>+12% độ chuẩn xác kỹ năng</td><td>Ưu tiên đánh mục tiêu có Rarity/ATK cao nhất đối phương; <strong>+12% sát thương lên mục tiêu đầy máu</strong></td><td><strong>+25% điểm Triển lãm</strong></td><td>Khó tính ban đầu, thưởng cực lớn ở mốc cao</td></tr><tr><td>11</td><td><strong>Alert (Cảnh giác)</strong></td><td>Ăn ngắt quãng, quan sát trước khi đớp</td><td>Phản ứng nhạy với thay đổi chất lượng nước (báo sớm trên UI)</td><td>Dè chừng cá mới thả vào hồ trong 24h đầu</td><td>Giảm tác hại khi sự cố môi trường xảy ra</td><td>+10% kỹ năng né tránh &amp; phản xạ</td><td>Mở màn trận đấu với <strong>+15% SPD trong 10s đầu</strong> và tăng 10% né đòn đánh đầu tiên</td><td>+5% sắc sảo</td><td>Tăng từ từ (+5%)</td></tr><tr><td>12</td><td><strong>Intelligent (Thông minh)</strong></td><td>Biết nhường/chờ thời điểm, hiệu quả thức ăn tối ưu (+10%)</td><td>Học nhanh các động tác tương tác đặc biệt của chủ</td><td>Biết tránh xung đột với cá Hung hăng (-40% rủi ro cắn nhau)</td><td>Tự tìm vùng nước/cây phù hợp trong hồ</td><td><strong>+25% tốc độ phát triển kỹ năng &amp; mở tính cách ẩn</strong></td><td>Chọn mục tiêu theo thuật toán tối ưu sát thương/khắc chế; <strong>giảm 10% thời gian hồi chiêu</strong></td><td>+15% linh khí</td><td>Nhanh (+15%)</td></tr></tbody></table></div>
+<h4 id="4-2-he-thong-quan-he-giua-cac-ca-the-trong-ho-fish-relationships">4.2. Hệ thống Quan hệ giữa các cá thể trong hồ (<code>fish_relationships</code>)</h4>
+<p>Mỗi cặp cá sống chung trong cùng một hồ có điểm quan hệ <code>affinity_score</code> từ <code>-100</code> đến <code>+100</code>:</p>
+<ul><li><strong>Thân thiện (<code>+35</code> đến <code>+100</code>):</strong> Bơi gần nhau, cộng thêm <code>+5</code> đến <code>+12</code> Mood, tăng tỷ lệ thành công khi lai tạo nếu cùng loài, kích hoạt <em>Đồng điệu đội hình</em> (+4% chỉ số khi ra trận cùng nhau).</li><li><strong>Trung lập (<code>-34</code> đến <code>+34</code>):</strong> Sống bình thường.</li><li><strong>Cạnh tranh (<code>-35</code> đến <code>-69</code>):</strong> Tranh mồi, thi thoảng rượt đuổi nhẹ, kích thích tăng nhẹ tốc độ phát triển chiến đấu ở cá <em>Hung hăng/Lãnh thổ</em> nhưng làm giảm Mood ở cá <em>Nhút nhát</em>.</li><li><strong>Không hòa hợp (<code>-70</code> đến <code>-100</code>):</strong> Xung đột rõ rệt (đuổi cắn gây mất Condition/Mood, cá yếu trốn sát góc hồ, hiển thị cảnh báo trực quan trên UI để người chơi bố trí thêm cây che chắn, mở rộng dung tích hồ hoặc tách hồ).</li><li><strong>Quy tắc sinh học tự nhiên:</strong> Cá săn mồi kích thước lớn (ví dụ Cá Lóc trưởng thành) khi nuôi chung với cá quá nhỏ (Cá Bảy Màu) trong hồ thiếu cây thủy sinh sẽ mặc định chịu điểm phạt không hòa hợp nặng — đúng bản chất sinh thái tự nhiên!</li></ul>
+<hr>
+<h3 id="5-he-thong-ho-ca-sinh-thai-dinh-duong">5. HỆ THỐNG HỒ CÁ, SINH THÁI &amp; DINH DƯỠNG</h3>
+<h4 id="5-1-mo-hinh-sinh-thai-ho-ca">5.1. Mô hình Sinh thái Hồ cá</h4>
+<p>Mỗi hồ có 9 thông số liên kết hữu cơ:</p>
+<ol><li><strong>Dung tích (<code>capacity_liters</code>):</strong> 40L (hồ khởi đầu) → 80L → 150L → 300L (Hồ Non Bộ / Hồ Sen 2.5D).</li><li><strong>Nhiệt độ (<code>temperature_c</code>):</strong> Mặc định 26°C, điều chỉnh qua Sưởi/Quạt làm mát để khớp loài nuôi.</li><li><strong>Chất lượng nước (<code>water_quality</code>, 0–100):</strong> Suy giảm theo <code>total_bioload - filtration_power - plant_biofilter</code>.</li><li><strong>Độ sạch (<code>cleanliness</code>, 0–100):</strong> Giảm do thức ăn thừa &amp; thời gian; hồi phục khi người chơi "Thay nước / Vệ sinh hồ".</li><li><strong>Hệ thống lọc (<code>filter_tier</code> &amp; <code>filter_durability</code>):</strong> Lọc thác mini → Lọc tràn gốm → Lọc sinh học cao cấp.</li><li><strong>Cây thủy sinh (<code>plants</code>):</strong> Rong đuôi chó, Thủy cúc, Bèo nhật, Sen mini, Rêu Java — vừa tăng lọc sinh học, vừa tạo <strong>vùng ẩn nấp (<code>hiding_spots</code>)</strong> giảm xung đột tính cách.</li><li><strong>Mật độ cá (<code>density_ratio</code>):</strong> <code>sum(species.bioload * size_factor) / capacity_liters</code>. Quá <code>100%</code> gây quá tải sinh học.</li><li><strong>Trang trí (<code>decorations</code>):</strong> Lũa tràm, đá tai mèo, chum sành gốm, cầu tre mini — tăng <em>Thẩm mỹ</em> và <em>Lãnh thổ</em>.</li><li><strong>Điểm Sinh Thái (<code>ecology_score</code>, 0–100):</strong> Tổng hợp cân bằng nước + mật độ + thực vật + hòa hợp cá. Hồ duy trì <code>ecology_score &gt;= 80</code> tự sinh <strong>Điểm Sinh Thái</strong> mỗi ngày.</li></ol>
+<h4 id="5-2-5-nhom-thuc-an-khong-co-loai-tot-nhat-tuyet-doi">5.2. 5 Nhóm thức ăn (Không có loại tốt nhất tuyệt đối)</h4>
+<div class="table-wrap"><table><thead><tr><th>Nhóm thức ăn</th><th>Ví dụ thuần Việt</th><th>Tác động chính</th><th>Đánh đổi (Trade-off)</th><th>Phù hợp nhất với</th></tr></thead><tbody><tr><td><strong>1. Cơ bản</strong></td><td>Cám viên nổi, Bột cám gạo</td><td>No đều, chi phí thấp, ít làm đục nước</td><td>Tăng trưởng &amp; lên màu chậm; cá <em>Kiêu sa</em> không thích</td><td>Nuôi duy trì hằng ngày, cá <em>Bền bỉ</em></td></tr><tr><td><strong>2. Giàu đạm</strong></td><td>Trùn chỉ tươi, Tép đồng băm, Bo bo</td><td>+30% tốc độ tăng trưởng, +ATK tạm thời, kích thích sinh sản</td><td>Làm giảm độ sạch nước nhanh hơn 1.6x; đẩy khí chất sang hướng hưng phấn/hung hăng</td><td>Cá Lóc, Cá Lia Thia, Cá Trê, cá con đang lớn</td></tr><tr><td><strong>3. Tăng sắc tố</strong></td><td>Tảo xoắn Việt, Bột gấc &amp; tôm đỏ</td><td>+35% độ rực màu (<em>Color Vibrancy</em>) &amp; điểm Triển lãm</td><td>Tăng trưởng thể lực chậm hơn, giá cao</td><td>Cá Vàng, Cá Bảy Màu, Cá Chép, Cá Thiên Đường, cá <em>Kiêu sa</em></td></tr><tr><td><strong>4. Phục hồi</strong></td><td>Viên thảo mộc lá bàng khô, Vitamin sinh học</td><td>+30 Health, phục hồi nhanh sau trận, làm dịu khí chất căng thẳng</td><td>Không tăng tốc độ lớn hay ATK</td><td>Cá vừa đấu Boss/PvP, cá <em>Nhút nhát</em> bị stress</td></tr><tr><td><strong>5. Đặc biệt</strong></td><td>Sâu gạo vàng, Ấu trùng chuồn chuồn, Mồi sen mùa lễ</td><td>Mở khóa nhanh Tính cách ẩn, +Bond mạnh, buff đặc biệt</td><td>Nguồn cung giới hạn (nhiệm vụ/sự kiện/chợ), dùng quá nhiều gây kén ăn 24h</td><td>Khai phá cá thiên tài, chuẩn bị lai tạo/giải đấu</td></tr></tbody></table></div>
+<h4 id="5-3-lich-cham-soc-tu-dong-mo-phong-offline-an-toan">5.3. Lịch chăm sóc tự động &amp; Mô phỏng Offline an toàn</h4>
+<ul><li>Người chơi thiết lập <strong>Auto-Feed Schedule</strong> (chọn loại thức ăn trong kho, tối đa 2 khung giờ/ngày — miễn phí cho mọi người chơi, mở rộng thêm slot nâng cao bằng Vàng).</li><li>Khi offline:<ul class="nested-list"><li>Server chạy catch-up theo bước 15 phút: tiêu thụ thức ăn theo lịch (nếu còn trong kho), cập nhật <code>hunger</code>, <code>water_quality</code>, <code>age_hours</code>, <code>mood</code>, <code>temperament</code>.</li><li><strong>Cam kết không mất tài sản:</strong> Nếu người chơi bận nhiều ngày và hết thức ăn, cá chỉ tụt về trạng thái <em>Ngủ đông/Lờ đờ</em> (<code>health &gt;= 15</code>, <code>condition &gt;= 20</code>, ngừng tăng trưởng) chứ <strong>tuyệt đối không bao giờ chết vĩnh viễn hay bị xóa</strong>.</li></ul></li></ul>
+<hr>
+<h3 id="6-he-thong-di-truyen-8-gen-lai-tao-da-the-he">6. HỆ THỐNG DI TRUYỀN 8 GEN &amp; LAI TẠO ĐA THẾ HỆ</h3>
+<h4 id="6-1-cau-truc-8-nhom-gen-fish-genetics">6.1. Cấu trúc 8 nhóm gen (<code>fish_genetics</code>)</h4>
+<p>Mỗi cá thể có 8 locus gen. Mỗi locus mang <strong>cặp alen (Trội <code>D</code> / Lặn <code>r</code>)</strong> và chỉ số chất lượng tiềm năng (Grade <code>C / B / A / S / SS</code>), kèm cờ đột biến (<code>mutation_code</code>):</p>
+<ol><li><code>ColorGene</code>: Quy định bảng màu nền &amp; ánh kim (ví dụ: Đỏ son trội hơn Cam, Bạch kim/Ngũ sắc là tổ hợp lặn hiếm).</li><li><code>PatternGene</code>: Hoa văn vảy, sọc cờ, đốm cẩm thạch, ánh rồng.</li><li><code>FinGene</code>: Hình thái vây (Đuôi Phướn, Halfmoon, Crowntail, Vây Bướm, Tai Voi...).</li><li><code>SizeGene</code>: Kích thước trưởng thành &amp; tốc độ phát triển thể chất (<code>0.85x</code> – <code>1.25x</code>).</li><li><code>VitalGene</code>: Tiềm năng HP, DEF, khả năng thích nghi môi trường &amp; sức đề kháng.</li><li><code>CombatGene</code>: Tiềm năng ATK, SPD, CRIT, RES.</li><li><code>SkillGene</code>: Khả năng thừa hưởng cấp độ kỹ năng hoặc kích hoạt <em>Biến thể kỹ năng tinh anh</em>.</li><li><code>PersonalityGene</code>: Quy định cặp alen tính cách bẩm sinh và xác suất mở khóa tính cách ẩn.</li></ol>
+<h4 id="6-2-cong-thuc-di-truyen-tinh-cach-kiem-soat-can-huyet">6.2. Công thức Di truyền Tính cách &amp; Kiểm soát Cận huyết</h4>
+<ul><li><strong>Di truyền tính cách:</strong><ul class="nested-list"><li><code>40%</code> kế thừa tính cách chính của Bố hoặc Mẹ (ưu tiên alen trội trong <code>PersonalityGene</code>).</li><li><code>25%</code> kế thừa từ tính cách phụ hoặc alen lặn của ông bà (tạo hiện tượng "giống đời ông").</li><li><code>25%</code> tổ hợp cộng hưởng (ví dụ: <em>Hung hăng + Điềm tĩnh</em> có cơ hội sinh ra <em>Cảnh giác</em> hoặc <em>Thông minh</em>).</li><li><code>10%</code> biến dị tự nhiên ngẫu nhiên (trong đó <code>1.5%</code> ra biến thể hiếm <em>Exalted</em>).</li></ul></li><li><strong>Kiểm soát Cận huyết (Wright's Inbreeding Coefficient $F$):</strong><ul class="nested-list"><li>Trước khi lai, server duyệt cây tổ tiên 5 đời của Bố và Mẹ:</li></ul></li></ul>
+<div class="math-block">$$F = \sum \left(\frac{1}{2}\right)^{n_1 + n_2 + 1} (1 + F_A)$$</div>
+<p>với $n_1, n_2$ là số đời từ Bố/Mẹ tới tổ tiên chung $A$.</p>
+<ul><li><strong>Luật chơi cân bằng:</strong><ul class="nested-list"><li><code>Bố-Mẹ là anh chị em ruột</code> hoặc <code>Bố/Mẹ lai trực tiếp với Con</code> ($F \ge 0.25$): <strong>Cảnh báo đỏ &amp; Chặn lai trực tiếp</strong> (hoặc cảnh báo nguy cơ dị tật nặng nếu chỉ cho phép lai cận huyết xa). Chính sách mặc định: <strong>Chặn lai có $F \ge 0.25$</strong>.</li><li>Lai họ hàng xa (<code>0.0625 &lt;= F &lt; 0.25</code>): Cho phép (<em>Line-breeding</em> giống nghệ nhân chơi cá thực tế!) — tăng nhẹ xác suất biểu hiện <strong>gen lặn đẹp</strong> (+10%), nhưng giảm nhẹ <code>VitalGene</code> (-8% đến -15% tùy mức $F$). Buộc nghệ nhân phải biết "pha máu mới" (mua cá ngoại lai trên Chợ Thủy Tộc!) → <strong>tạo động lực kinh tế thật cho Marketplace!</strong></li></ul></li></ul>
+<h4 id="6-3-quy-trinh-lai-tao-9-buoc-chuan">6.3. Quy trình Lai tạo 9 bước chuẩn</h4>
+<ol><li>Chọn Cá Bố (<code>MALE</code>, <code>ADULT</code>, <code>FREE</code>, <code>fertility_charges &gt; 0</code>, <code>condition &gt;= 65</code>).</li><li>Chọn Cá Mẹ (<code>FEMALE</code>, cùng <code>species_id</code>, đủ điều kiện tương tự).</li><li>Kiểm tra tương thích tính cách &amp; quan hệ (cá có quan hệ Thân thiện tăng tốc độ ấp &amp; giảm tỷ lệ lỗi).</li><li>Kiểm tra huyết thống 5 đời &amp; hiển thị hệ số $F$ + dự báo xác suất gen trội/lặn/tính cách cho người chơi xem trước.</li><li>Tiêu hao tài nguyên (Vàng + Thảo mộc sinh sản / Tổ bọt / Giá thể đẻ tùy loài).</li><li>Khóa 2 cá bố mẹ (<code>BREEDING</code>) trong thời gian ép đẻ (2–6 giờ tùy loài/rarity), trừ 1 <code>fertility_charges</code>, đặt cooldown.</li><li>Nhận 1–2 cá con (<code>FRY</code>, <code>generation = max(gen_father, gen_mother) + 1</code>, lưu <code>parent_ids</code> và <code>breeding_records</code>).</li><li>Nuôi cá con lớn qua giai đoạn <code>FRY</code> (24h) → <code>JUVENILE</code> (72h) → <code>ADULT</code> (chăm sóc tốt trong giai đoạn <code>FRY/JUVENILE</code> giúp tối ưu hóa điểm gen thực tế).</li><li>Khám phá dần đặc điểm: <code>Color/Fin</code> lộ rõ ở <code>JUVENILE</code>, toàn bộ tiềm năng <code>CombatGene/PersonalityGene</code> &amp; phả hệ hoàn chỉnh lộ ở <code>ADULT</code>.</li></ol>
+<hr>
+<h3 id="7-he-thong-gacha-suu-tam-co-bao-hiem-minh-bach">7. HỆ THỐNG GACHA &amp; SƯU TẦM (CÓ BẢO HIỂM, MINH BẠCH)</h3>
+<h4 id="7-1-bang-ty-le-cong-khai-banner-ca-giong-chuan">7.1. Bảng tỷ lệ công khai (Banner Cá Giống Chuẩn)</h4>
+<div class="table-wrap"><table><thead><tr><th>Cấp hiếm</th><th>Tỷ lệ gốc</th><th>Khác biệt chỉ số nền</th><th>Mảnh đổi khi quay trùng / tách</th></tr></thead><tbody><tr><td><strong>N</strong></td><td><code>52.0%</code></td><td><code>1.00x</code></td><td>5 Mảnh Thường</td></tr><tr><td><strong>R</strong></td><td><code>30.0%</code></td><td><code>1.07x</code></td><td>15 Mảnh Hiếm</td></tr><tr><td><strong>SR</strong></td><td><code>13.5%</code></td><td><code>1.14x</code></td><td>40 Mảnh Tinh Anh</td></tr><tr><td><strong>SSR</strong></td><td><code>3.8%</code></td><td><code>1.22x</code></td><td>120 Mảnh Huyền Thoại</td></tr><tr><td><strong>UR</strong></td><td><code>0.7%</code></td><td><code>1.30x</code></td><td>300 Mảnh Thần Thủy</td></tr></tbody></table></div>
+<h4 id="7-2-co-che-bao-hiem-pity-soft-pity-chong-p2w">7.2. Cơ chế Bảo hiểm (Pity &amp; Soft Pity) &amp; Chống P2W</h4>
+<ul><li><strong>SR Pity:</strong> Đảm bảo ít nhất 1 <code>SR+</code> trong mỗi <strong>10 lượt quay</strong>.</li><li><strong>Soft Pity SSR/UR:</strong> Từ lượt thứ <strong>60</strong> trở đi không ra <code>SSR+</code>, tỷ lệ <code>SSR/UR</code> tăng thêm <code>+4%</code> mỗi lượt.</li><li><strong>Hard Pity SSR+:</strong> Chắc chắn nhận <code>SSR</code> hoặc <code>UR</code> ở lượt <strong>80</strong>; đảm bảo cá <strong>UR Rate-up</strong> tối đa ở lượt <strong>160</strong> (bộ đếm pity bảo lưu giữa các banner cùng loại!).</li><li><strong>4 Nhóm Banner:</strong> (1) Cá giống thuần chủng; (2) Biến thể ngoại hình / Hoa văn quý; (3) Vật phẩm chăm sóc &amp; thức ăn hiếm; (4) Trang trí hồ cảnh quan Việt.</li><li><strong>Cửa hàng Mảnh Cá (Shard Exchange):</strong> Mọi lượt quay tặng thêm <em>Điểm Tri Ân / Mảnh Cá</em> để đổi trực tiếp cá giống <code>SR/SSR/UR</code> mong muốn, loại bỏ hoàn toàn tình huống "xui mãi không ra".</li><li><strong>Thuật toán Server CSPRNG:</strong> Dùng <code>crypto.randomInt(0, 1_000_000)</code> trên NestJS, lưu toàn bộ lịch sử vào <code>gacha_history</code>.</li></ul>
+<hr>
+<h3 id="8-he-thong-auto-battle-chien-dau-tu-dong-3v3">8. HỆ THỐNG AUTO BATTLE (CHIẾN ĐẤU TỰ ĐỘNG 3v3)</h3>
+<h4 id="8-1-muc-tieu-trai-nghiem-can-bang-nhip-do-60-120-giay">8.1. Mục tiêu trải nghiệm &amp; Cân bằng nhịp độ (60–120 giây)</h4>
+<ul><li><strong>Đội hình:</strong> 3 cá (1 Tiền tuyến – 2 Hậu tuyến/Cánh, hoặc linh hoạt tùy vai trò).</li><li><strong>6 Chỉ số chiến đấu:</strong><ul class="nested-list"><li><code>HP</code> (Sinh lực), <code>ATK</code> (Công kích), <code>DEF</code> (Phòng thủ), <code>SPD</code> (Tốc độ hành động &amp; hồi thanh lượt), <code>CRIT</code> (Tỷ lệ chí mạng %; sát thương chí mạng mặc định <code>1.5x</code>), <code>RES</code> (Kháng hiệu ứng &amp; sát thương kỹ năng).</li></ul></li><li><strong>Công thức sát thương chuẩn (Deterministic):</strong></li></ul>
+<div class="math-block">$$\text{Mitigation} = \frac{100}{100 + \text{DEF} \cdot (1 - \text{ArmorPen})}$$</div>
+<div class="math-block">$$\text{RawDmg} = \text{ATK} \cdot \text{SkillMult} \cdot \text{ConditionMod} \cdot \text{PersonalityMod} \cdot \text{Mitigation}$$</div>
+<ul><li><code>ConditionMod</code>: từ <code>0.88</code> (thể trạng kém) đến <code>1.08</code> (thể trạng đỉnh cao &gt;90).</li><li>Hiệu ứng <em>Sudden Escalation (Thủy Triều Dâng)</em> bắt đầu từ giây <strong>75</strong>: tăng dần <code>+5%</code> sát thương mỗi 5 giây để đảm bảo <strong>không trận nào kéo dài vô tận</strong>, kết thúc gọn đẹp trong khung <strong>60–120 giây</strong>.</li></ul>
+<ul><li><strong>Hệ thống Năng lượng (Nộ / Linh Lực 0–100):</strong> Đánh thường hồi +18, nhận đòn hồi +10, đủ 100 tự tung <strong>Kỹ năng Chủ động</strong> (trừ cá <em>Điềm tĩnh</em> có AI chờ thời điểm mục tiêu không có khiên hoặc đồng minh cần cứu).</li><li><strong>Hành vi Tính cách trong trận:</strong> Đã định lượng ở Mục 4.1 (ví dụ: <em>Hung hăng</em> nhắm kẻ máu thấp nhất, <em>Kiêu sa</em> nhắm kẻ ATK cao nhất, <em>Tò mò</em> ưu tiên cắt mục tiêu đang có buff, <em>Thân thiện</em> ưu tiên bảo vệ đồng minh).</li></ul>
+<h4 id="8-2-cac-che-do-choi-luat-bao-ve-tai-san">8.2. Các chế độ chơi &amp; Luật bảo vệ tài sản</h4>
+<ol><li><strong>PvE (Hành Trình Sông Nước):</strong> Vượt ải từ Ao Làng → Kênh Rạch Miền Tây → Sông Hồng → Hồ Ba Bể → Vịnh Hạ Long Thủy Cung.</li><li><strong>PvP (Thách Đấu):</strong> Đấu bất đồng bộ với đội hình phòng thủ của người chơi khác hoặc thách đấu trực tiếp bạn bè.</li><li><strong>Ranked (Xếp Hạng Mùa):</strong> Tính điểm ELO/MMR (Đồng → Bạc → Vàng → Ngọc Bích → Long Vương), thưởng danh hiệu &amp; trang trí hồ (không thưởng chỉ số phá cân bằng).</li><li><strong>Boss (Thủy Quái Tuần):</strong> Đánh Boss thế giới/cá nhân theo tổng sát thương gây ra.</li><li><strong>Tournament (Giải Đấu):</strong> Triển khai cơ bản ở cuối M3 (giải đấu cuối tuần theo khung cấp độ/độ hiếm — ví dụ <em>Giải Cá Bình Dân chỉ dùng N/R</em>!).</li></ol>
+<ul><li><strong>Không chết vĩnh viễn:</strong> Thua trận chỉ tiêu hao Thể lực trận đấu (<em>Battle Stamina</em>) và giảm nhẹ Mood/Condition — cá nghỉ ngơi hoặc ăn thức ăn Phục hồi là trở lại bình thường.</li></ul>
+<hr>
+<h3 id="9-multiplayer-cho-thuy-toc-kinh-te-game">9. MULTIPLAYER, CHỢ THỦY TỘC &amp; KINH TẾ GAME</h3>
+<h4 id="9-1-tinh-nang-cong-dong-giao-dich-tu-do-co-kiem-soat">9.1. Tính năng Cộng đồng &amp; Giao dịch tự do có kiểm soát</h4>
+<ul><li><strong>Bạn bè &amp; Thăm hồ:</strong> Tìm bạn theo tên/ID, ghé xem hồ 2.5D trực tiếp của bạn (thấy đàn cá thật đang bơi!), tặng tối đa 5 phần thức ăn/ngày cho bạn bè (nhận lại Điểm Sinh Thái), gửi lời mời thách đấu giao hữu.</li><li><strong>Chợ Thủy Tộc (Marketplace):</strong><ul class="nested-list"><li><strong>Đăng bán giá cố định (Fixed Listing):</strong> Cá <code>FREE</code>, chưa khóa giao dịch (cá tân thủ mặc định gắn nhãn <em>Soulbound</em> không bán để chống farm clone account). Phí đăng 2% Vàng + thuế hoàn tất 6%.</li><li><strong>Đặt mua (Buy Orders):</strong> Người chơi đặt yêu cầu mua theo tiêu chí (ví dụ: <em>Cá Lia Thia, giới tính Cái, Gen Fin = Halfmoon, không cận huyết</em>) kèm ký quỹ Vàng trong hệ thống.</li><li><strong>Đấu giá (Auction):</strong> Thời hạn 6–24 giờ, có cơ chế <strong>Anti-sniping</strong> (nếu có lượt trả giá trong 2 phút cuối thì tự động gia hạn thêm 2 phút).</li><li><strong>Trao đổi trực tiếp (Direct Trade):</strong> Cả 2 bên đặt cá/vật phẩm → khóa nội dung → <strong>2 bước xác nhận</strong> (bất kỳ thay đổi nào đều hủy xác nhận của cả 2 bên để chống lừa đổi giá/đổi cá).</li></ul></li></ul>
+<h4 id="9-2-kien-truc-5-loai-tien-te-can-bang-faucet-sink">9.2. Kiến trúc 5 Loại Tiền tệ &amp; Cân bằng Faucet/Sink</h4>
+<div class="table-wrap"><table><thead><tr><th>Tiền tệ</th><th>Vai trò</th><th>Nguồn sinh (Faucets)</th><th>Nguồn tiêu (Sinks)</th><th>Chống P2W</th></tr></thead><tbody><tr><td><strong>Vàng (Gold)</strong></td><td>Tiền tệ lưu thông chính</td><td>Nhiệm vụ ngày, PvE, bán thức ăn/vật phẩm, thưởng xếp hạng, giao dịch chợ</td><td>Mua thức ăn, vệ sinh/bảo trì lọc, phí lai tạo, phí/thuế chợ (8%), nâng cấp dung tích hồ</td><td>Nguồn sink vận hành hồ &amp; lai tạo tự cân bằng theo quy mô trại cá</td></tr><tr><td><strong>Ngọc (Jade)</strong></td><td>Tiền tệ cao cấp</td><td>Thành tựu, sự kiện mùa, xếp hạng, nạp (giai đoạn thương mại)</td><td>Đổi Vé Gacha, mở rộng số lượng hồ, trang trí ngoại hình 2.5D đặc biệt, đổi tên</td><td><strong>Cấm</strong> bán trực tiếp chỉ số chiến đấu hay gen S cố định</td></tr><tr><td><strong>Vé Gacha</strong></td><td>Quay sưu tầm</td><td>Điểm danh, Nhiệm vụ tuần, PvE lần đầu, Sự kiện, đổi Ngọc</td><td>Quay các Banner Gacha</td><td>Người chơi Free nhận đủ tối thiểu 40–60 vé/tháng</td></tr><tr><td><strong>Điểm Danh Vọng</strong></td><td>Thước đo trình độ &amp; nghệ nhân</td><td>PvP Ranked, Triển lãm cá đẹp, có cá con mình lai tạo thắng giải</td><td>Đổi khung avatar, danh hiệu nghệ nhân, trang trí hồ quý, mảnh cá đặc biệt</td><td>Không mua được bằng tiền</td></tr><tr><td><strong>Điểm Sinh Thái</strong></td><td>Thước đo chăm sóc bền vững</td><td>Duy trì <code>ecology_score &gt;= 80</code>, thăm hồ &amp; tặng thức ăn bạn bè, <strong>Phóng sinh cá dư</strong></td><td>Đổi cây thủy sinh hiếm, thực phẩm hữu cơ, vật phẩm mở tính cách ẩn, mảnh gen</td><td>Không mua được bằng tiền; tạo sink hấp thụ cá thừa trên thị trường</td></tr></tbody></table></div>
+<h4 id="9-3-9-chi-so-bat-buoc-tren-economy-admin-dashboard">9.3. 9 Chỉ số bắt buộc trên Economy Admin Dashboard</h4>
+<ol><li>Tổng cung Vàng đang lưu hành (<em>Total Gold Supply</em>).</li><li>Tổng cung Ngọc đang lưu hành (<em>Total Jade Supply</em>).</li><li>Tổng tài nguyên phát sinh theo ngày/tuần (<em>Faucet Volume</em>).</li><li>Tổng tài nguyên tiêu hao theo ngày/tuần (<em>Sink Volume</em> &amp; tỷ lệ Faucet/Sink Ratio).</li><li>Giá giao dịch trung bình cá theo từng loài &amp; độ hiếm (<em>Avg Fish Price Index</em>).</li><li>Nguồn cung cá hiếm theo Rarity &amp; thế hệ (<em>Rare Fish Supply</em>).</li><li>Tỷ lệ giao dịch thành công &amp; khối lượng Chợ (<em>Trade Liquidity &amp; Fill Rate</em>).</li><li>Tỷ lệ thắng &amp; tỷ lệ chọn từng loài trong PvP/Ranked (<em>Species Winrate &amp; Pickrate</em> — dùng cân bằng meta).</li><li>Tỷ lệ sử dụng &amp; tỷ lệ thắng của 12 Tính cách (<em>Personality Usage &amp; Winrate</em> — kiểm chứng không có tính cách phế phẩm).</li></ol>
+<hr>
+<div id="phan-3" class="part-anchor"></div>
+<h2 id="phan-3-technical-design-document-tdd" class="major-section">PHẦN 3. TECHNICAL DESIGN DOCUMENT (TDD)</h2>
+<h3 id="1-1-mo-hinh-trien-khai-modular-monolith-san-sang-tach-dich-vu">1.1. Mô hình triển khai: Modular Monolith sẵn sàng tách dịch vụ</h3>
+<p>Áp dụng kiến trúc <strong>Modular Monolith</strong> trên <strong>NestJS</strong> (backend) kết hợp <strong>React + TypeScript + Phaser 3</strong> (frontend) và <strong>Shared Pure Logic Packages</strong> (<code>packages/game-core</code>, <code>packages/game-data</code>, <code>packages/shared-types</code>).</p>
+<div class="diagram-box"><div class="mermaid">flowchart TB
+    subgraph Client["Client (Web PC + Mobile Responsive)"]
+        UI["React 19 + TypeScript + Tailwind UI Layer"]
+        Bus["Typed GameEventBus (Bridge)"]
+        Phaser["Phaser 3 (2.5D Aquarium &amp; Battle Renderer)"]
+        CoreC["packages/game-core (Deterministic Preview &amp; AI Steering)"]
+        UI &lt;--&gt; Bus
+        Bus &lt;--&gt; Phaser
+        Phaser --&gt; CoreC
+    end
+
+    subgraph Edge["Edge / Reverse Proxy"]
+        Nginx["Nginx (HTTPS TLS 1.3, Gzip/Brotli, Rate Limit, WS Upgrade)"]
+    end
+
+    subgraph Backend["NestJS Modular Monolith (Server-Authoritative)"]
+        REST["REST API Controllers (/api/v1/*)"]
+        WS["WebSocket Gateways (/ws)"]
+        subgraph DomainModules["17 Domain Modules Độc Lập"]
+            M1["Auth · Player · Economy · Quest · Event · Admin"]
+            M2["Fish · Aquarium · Care · Food · Personality"]
+            M3["Genetics · Breeding · Gacha"]
+            M4["Battle · Multiplayer · Marketplace"]
+        end
+        CoreS["packages/game-core (Authoritative Engine)"]
+        REST --&gt; DomainModules
+        WS --&gt; DomainModules
+        DomainModules --&gt; CoreS
+    end
+
+    subgraph Data["Data &amp; Infrastructure Layer"]
+        PG[("PostgreSQL 16 + Prisma ORM")]
+        Redis[("Redis 7 (Cache, Locks, Idempotency, WS Adapter, Queues)")]
+        Backup["Automated pg_dump / WAL Offsite Backup"]
+    end
+
+    UI &lt;--&gt;|"HTTPS JSON"| Nginx
+    Phaser &lt;--&gt;|"WSS Realtime"| Nginx
+    Nginx &lt;--&gt; REST
+    Nginx &lt;--&gt; WS
+    DomainModules &lt;--&gt; PG
+    DomainModules &lt;--&gt; Redis
+    PG --&gt; Backup</div></div>
+<h3 id="1-2-nguyen-tac-kien-truc-bat-di-bat-dich">1.2. Nguyên tắc kiến trúc bất di bất dịch</h3>
+<ol><li><strong>Server là Nguồn Dữ Liệu Chính Thức duy nhất (Single Source of Truth):</strong> Mọi kết quả Gacha, Lai tạo, Mô phỏng Offline, Auto Battle, Giao dịch Chợ và thay đổi Ví đều được tính toán và xác nhận 100% trên NestJS + PostgreSQL. <code>localStorage</code> chỉ lưu cấu hình giao diện không nhạy cảm (âm lượng, chất lượng đồ họa, ngôn ngữ), <strong>tuyệt đối không lưu tài sản hay tiến trình game</strong>.</li><li><strong>Ranh giới 17 Module chặt chẽ:</strong> Không module nào được ghi trực tiếp vào bảng DB thuộc sở hữu của module khác; mọi thao tác liên module đi qua <strong>Application Service Interface</strong> hoặc <strong>Domain Event</strong> nội bộ (chuẩn bị sẵn cho việc tách thành microservices khi CCU vượt 50.000+).</li><li><strong>Tách biệt Rendering 60 FPS (Phaser 3) và UI State (React):</strong><ul class="nested-list"><li>Phaser 3 quản lý toàn bộ canvas 2.5D: lớp nước, ánh sáng caustic, cây thủy sinh, cá bơi theo vật lý steering + tính cách, hạt thức ăn, hiệu ứng chiến đấu.</li><li>React quản lý HUD, thanh điều hướng, cửa sổ chi tiết cá, chợ, lai tạo, cài đặt, modal/toast.</li><li>Giao tiếp giữa 2 lớp thông qua <strong>Typed EventBus</strong> (<code>GAME_EVENTS.FISH_SELECTED</code>, <code>GAME_EVENTS.DROP_FOOD</code>, <code>GAME_EVENTS.SYNC_AQUARIUM_STATE</code>, <code>GAME_EVENTS.PLAY_BATTLE_REPLAY</code>). React không bao giờ gọi <code>setState</code> ở tần số 60 Hz.</li></ul></li></ol>
+<h3 id="1-3-phan-tach-trach-nhiem-17-module-backend-nestjs">1.3. Phân tách trách nhiệm 17 Module Backend (NestJS)</h3>
+<div class="table-wrap"><table><thead><tr><th>#</th><th>Module</th><th>Trách nhiệm lõi &amp; Bảng sở hữu chính</th></tr></thead><tbody><tr><td>1</td><td><code>AuthModule</code></td><td>Đăng ký, đăng nhập (Argon2id password hash), JWT Access Token (15m) + Refresh Token Rotation (HTTP-only cookie / revocable table), phân quyền RBAC (<code>PLAYER</code>, <code>MOD</code>, <code>ADMIN</code>).</td></tr><tr><td>2</td><td><code>PlayerModule</code></td><td>Hồ sơ người chơi (<code>player_profiles</code>), cấp độ nghệ nhân, danh hiệu, thống kê tổng quan, onboarding tân thủ.</td></tr><tr><td>3</td><td><code>FishModule</code></td><td>Vòng đời cá thể (<code>fish_instances</code>, <code>fish_stats</code>, <code>fish_growth_logs</code>, <code>fish_audit_logs</code>), quản lý khóa tài sản (<code>lock_state</code>), đổi tên, phóng sinh sinh thái, danh mục loài (<code>fish_species</code>).</td></tr><tr><td>4</td><td><code>AquariumModule</code></td><td>Quản lý hồ cá (<code>aquariums</code>, <code>aquarium_fish</code>, <code>aquarium_environment</code>), bố trí cây/trang trí, nâng cấp dung tích/lọc, thăm hồ người khác.</td></tr><tr><td>5</td><td><code>CareModule</code></td><td><strong>Offline Catch-up Simulation Engine</strong>, vệ sinh hồ, thay nước, tương tác vuốt ve cá, bảo trì hệ thống lọc, lịch cho ăn tự động (<code>feeding_schedules</code>).</td></tr><tr><td>6</td><td><code>FoodModule</code></td><td>Danh mục 5 nhóm thức ăn (<code>food_items</code>), kho vật phẩm (<code>inventory</code>), xử lý cho ăn có tính tới tính cách &amp; độ sạch nước (<code>feeding_logs</code>).</td></tr><tr><td>7</td><td><code>PersonalityModule</code></td><td>Từ điển 12 tính cách &amp; đặc điểm ẩn (<code>personalities</code>, <code>personality_traits</code>), khí chất động có giới hạn (<code>fish_personalities</code>, <code>personality_history</code>), quan hệ giữa các cá trong hồ (<code>fish_relationships</code>), đánh giá mở khóa tính cách ẩn.</td></tr><tr><td>8</td><td><code>GeneticsModule</code></td><td>Giải mã 8 nhóm gen (<code>fish_genetics</code>, <code>personality_genetics</code>), tính hệ số cận huyết Wright's $F$ trên 5 đời tổ tiên, dựng cây phả hệ, giải mã biến thể ngoại hình &amp; chỉ số tiềm năng.</td></tr><tr><td>9</td><td><code>BreedingModule</code></td><td>Luồng lai tạo 9 bước (<code>breeding_records</code>), kiểm tra tương thích/cận huyết, khóa bố mẹ, hẹn giờ sinh sản, sinh cá con <code>FRY</code> nguyên tử.</td></tr><tr><td>10</td><td><code>GachaModule</code></td><td>Banner (<code>gacha_banners</code>), CSPRNG server, Soft/Hard Pity (<code>gacha_pity_states</code>), lưu lịch sử (<code>gacha_history</code>), đổi mảnh cá (<code>fish_shards</code>).</td></tr><tr><td>11</td><td><code>BattleModule</code></td><td><strong>Deterministic Auto Battle Engine (10 ticks/s)</strong>, PvE, PvP, Ranked ELO, Boss, Tournament (<code>battle_matches</code>, <code>battle_participants</code>, <code>battle_logs</code>), lưu &amp; phát lại Replay.</td></tr><tr><td>12</td><td><code>MultiplayerModule</code></td><td>Bạn bè (<code>player_friends</code>), tìm bạn, thăm hồ realtime, tặng thức ăn bạn bè, thách đấu trực tiếp, Bảng xếp hạng (Redis Sorted Sets + snapshot DB), khung <code>guilds</code> cho giai đoạn hậu MVP.</td></tr><tr><td>13</td><td><code>MarketplaceModule</code></td><td>Chợ cá giá cố định (<code>marketplace_listings</code>), Đặt mua (<code>marketplace_buy_orders</code>), Đấu giá chống sniping (<code>marketplace_bids</code>), Trao đổi cá 2 bước xác nhận (<code>direct_trade_sessions</code>), Lịch sử kiểm toán (<code>trade_transactions</code>).</td></tr><tr><td>14</td><td><code>EconomyModule</code></td><td>Quản lý 5 ví tiền tệ (<code>player_wallets</code>), sổ cái kép bất biến (<code>currency_transactions</code>), thuế sàn, kiểm soát nguồn thu/tiêu, cảnh báo bất thường dòng tiền.</td></tr><tr><td>15</td><td><code>QuestModule</code></td><td>Nhiệm vụ ngày/tuần/tân thủ/thành tựu (<code>quests</code>, <code>player_quests</code>) lắng nghe Domain Events tự động cộng tiến độ.</td></tr><tr><td>16</td><td><code>EventModule</code></td><td>Sự kiện theo mùa/lễ hội Việt Nam (<code>game_events</code>), lịch giải đấu, bonus sinh thái/banner giới hạn.</td></tr><tr><td>17</td><td><code>AdminModule</code></td><td>Economy KPI Dashboard (9 chỉ số bắt buộc), quản lý banner/cấu hình loài, kiểm toán giao dịch khả nghi, khóa tài khoản gian lận.</td></tr></tbody></table></div>
+<hr>
+<h3 id="1-4-cac-co-che-ky-thuat-chot-chan-critical-engines">1.4. Các Cơ chế Kỹ thuật Chốt Chặn (Critical Engines)</h3>
+<h4 id="a-offline-catch-up-simulation-engine-caremodule-packages-game-core">A. Offline Catch-up Simulation Engine (<code>CareModule</code> + <code>packages/game-core</code>)</h4>
+<ul><li><strong>Nguyên lý:</strong> Thuần hàm (<em>Pure Function</em>) <code>simulateAquariumStep(aquarium, fishes, schedules, env, deltaSeconds)</code>.</li><li><strong>Chia bước thời gian:</strong> Cắt khoảng thời gian từ <code>last_simulated_at</code> đến <code>now</code> thành các bước $\Delta t = 900\text{s}$ (15 phút). Nếu người chơi offline &gt; 7 ngày, giới hạn mô phỏng chi tiết 7 ngày đầu và ổn định ở trạng thái nghỉ an toàn (<em>safe stasis</em>).</li><li><strong>Trình tự mỗi bước 15 phút:</strong><ol class="nested-list"><li>Kiểm tra <code>feeding_schedules</code>: nếu đến giờ và kho còn thức ăn, tự động trừ kho &amp; phân bổ thức ăn theo trọng số tính cách (<code>Gluttonous</code> ăn nhiều hơn, <code>Shy</code> ăn sau nếu đủ mồi).</li><li>Cập nhật <code>hunger</code>, <code>age_hours</code>, chuyển <code>life_stage</code> (<code>FRY -&gt; JUVENILE -&gt; ADULT</code>), ghi <code>fish_growth_logs</code> nếu chuyển giai đoạn.</li><li>Tính lại <code>water_quality</code> và <code>cleanliness</code> dựa trên bioload cá + thức ăn thừa − công suất lọc − lọc sinh học từ cây thủy sinh.</li><li>Cập nhật <code>fish_relationships</code> cho các cặp cá cùng hồ dựa trên ma trận tính cách + loài + <code>hiding_spots</code> + <code>density_ratio</code>.</li><li>Cập nhật <code>mood</code>, <code>health</code> (sàn an toàn <code>&gt;= 15</code>), <code>condition</code> và dịch chuyển <code>current_temperament</code> trong biên độ cho phép ($\pm 45$ quanh gốc tính cách chính). Nếu vượt ngưỡng tên khí chất, ghi <code>personality_history</code>.</li></ol></li><li><strong>Chống race condition:</strong> Acquire Redis Lock <code>lock:aquarium:{aquariumId}</code> (TTL 5s) + <code>SELECT ... FOR UPDATE</code> trong PostgreSQL transaction trước khi cập nhật <code>last_simulated_at</code>.</li></ul>
+<h4 id="b-asset-locking-state-machine-atomic-trading-fishmodule-marketplacemodule">B. Asset Locking State Machine &amp; Atomic Trading (<code>FishModule</code> + <code>MarketplaceModule</code>)</h4>
+<div class="diagram-box"><div class="mermaid">stateDiagram-v2
+    [*] --&gt; FREE: Sinh ra (Gacha / Lai tạo / Tân thủ)
+    FREE --&gt; BREEDING: Bắt đầu ép đẻ
+    BREEDING --&gt; FREE: Hoàn tất nhận cá con
+    FREE --&gt; IN_BATTLE: Khóa khi vào trận Live/Tournament
+    IN_BATTLE --&gt; FREE: Kết thúc trận đấu
+    FREE --&gt; LISTED_MARKET: Đăng bán giá cố định
+    LISTED_MARKET --&gt; FREE: Hủy bán / Hết hạn / Đã chuyển chủ mới
+    FREE --&gt; IN_AUCTION: Đăng đấu giá
+    IN_AUCTION --&gt; FREE: Kết thúc phiên &amp; tất toán
+    FREE --&gt; IN_TRADE: Đưa vào phiên Trao đổi trực tiếp
+    IN_TRADE --&gt; FREE: Hủy hoặc hoàn tất hoán đổi chủ
+    FREE --&gt; RELEASED: Phóng sinh sinh thái (Soft Delete)</div></div>
+<ul><li><strong>Quy tắc chống nhân bản khi giao dịch:</strong><ol class="nested-list"><li>Bắt buộc header <code>Idempotency-Key</code> (UUID) cho mọi mutation tài chính/giao dịch; Redis + DB cache kết quả 24 giờ.</li><li>Khóa hàng theo thứ tự UUID tăng dần (<code>ORDER BY id ASC FOR UPDATE</code>) trên <code>player_wallets</code>, <code>fish_instances</code>, <code>marketplace_listings</code> để triệt tiêu deadlock.</li><li>Kiểm tra <code>fish.owner_id === sellerId</code>, <code>fish.lock_state === 'LISTED_MARKET'</code>, <code>fish.version === expectedVersion</code>, <code>buyerWallet.gold &gt;= listing.price</code>.</li><li>Trong <strong>1 PostgreSQL Transaction duy nhất</strong>:</li><li>Trừ Vàng người mua, cộng <code>(price - tax)</code> cho người bán, ghi nhận <code>tax</code> vào tài khoản sink hệ thống (2–3 bản ghi <code>currency_transactions</code>).</li><li>Cập nhật <code>fish.owner_id = buyerId</code>, <code>fish.lock_state = 'FREE'</code>, <code>fish.version = version + 1</code>, gỡ khỏi <code>aquarium_fish</code> cũ.</li><li>Cập nhật <code>listing.status = 'SOLD'</code>, ghi <code>trade_transactions</code> và <code>fish_audit_logs</code>.</li></ol></li></ul>
+<h4 id="c-deterministic-auto-battle-engine-battlemodule-packages-game-core">C. Deterministic Auto Battle Engine (<code>BattleModule</code> + <code>packages/game-core</code>)</h4>
+<ul><li><strong>Tick Rate:</strong> <code>10 ticks/giây</code> (tối đa <code>1200 ticks = 120 giây</code>).</li><li><strong>PRNG:</strong> <code>Xoroshiro128**</code> khởi tạo từ <code>battle_seed</code> (64-bit random sinh bởi <code>crypto.randomBytes(8)</code> trên server).</li><li><strong>Quy trình:</strong><ol class="nested-list"><li>Client gửi <code>POST /api/v1/battles/start</code> với <code>{ mode, squadFishIds: [id1, id2, id3], targetId }</code>.</li><li>Server nạp snapshot chỉ số thực tế (sau khi chạy <code>catchUp</code>), tính toán toàn bộ trận đấu trên server trong <code>&lt; 5 ms</code>.</li><li>Lưu <code>battle_matches</code> (winner, duration_ticks, seed, initial_snapshot_json), <code>battle_participants</code> và <code>battle_logs</code> (compact event stream: <code>ATTACK</code>, <code>CRIT</code>, <code>SKILL_CAST</code>, <code>BUFF</code>, <code>DEBUFF</code>, <code>HEAL</code>, <code>KO</code>, <code>ESCALATION</code>).</li><li>Cập nhật thưởng, ELO, stamina cá, tiến độ nhiệm vụ và kiểm tra điều kiện mở tính cách ẩn ngay trong DB.</li><li>Trả về client <code>matchId + initialSnapshot + timelineEvents</code> để Phaser 3 diễn hoạt 60 FPS cực mượt kèm thanh tua 1x/2x và xem lại Replay.</li></ol></li></ul>
+<h4 id="d-bao-mat-chong-gian-lan-trien-khai-production">D. Bảo mật, Chống Gian Lận &amp; Triển khai Production</h4>
+<ul><li><strong>Auth &amp; Security:</strong> Argon2id password hashing; Short-lived JWT (15m) + HttpOnly Secure SameSite Refresh Token cookie; Helmet CSP headers; CORS whitelist; Class-validator strict DTO whitelist (<code>forbidNonWhitelisted: true</code>); Rate limiting phân tầng trên Redis (Auth: 10 req/min, Gacha/Trade: 20 req/min, Feed/Care: 60 req/min).</li><li><strong>WebSocket Real-time:</strong> Socket.IO + <code>@socket.io/redis-adapter</code> (sẵn sàng horizontal scaling nhiều instance NestJS). Xác thực JWT ngay tại <code>handleConnection</code>.</li><li><strong>Docker &amp; Backup:</strong><ul class="nested-list"><li><code>nginx</code>: Terminate TLS 1.3 (Let's Encrypt), serve static build của <code>apps/web</code>, reverse proxy <code>/api</code> và <code>/ws</code> tới <code>api</code>.</li><li><code>postgres:16-alpine</code>: Volume dữ liệu bền vững + Cron backup <code>pg_dump</code> hằng ngày nén <code>.sql.gz</code> lưu trữ xoay vòng 30 ngày + PITR WAL archiving cho môi trường thương mại.</li><li><code>redis:7-alpine</code>: AOF persistence cho hàng đợi/idempotency.</li></ul></li></ul>
+<hr>
+<hr>
+<div id="phan-4" class="part-anchor"></div>
+<h2 id="phan-4-database-erd-postgresql-schema-42-bang" class="major-section">PHẦN 4. DATABASE ERD &amp; POSTGRESQL SCHEMA (42 BẢNG)</h2>
+<h3 id="1-so-do-erd-entity-relationship-diagrams">1. SƠ ĐỒ ERD (ENTITY RELATIONSHIP DIAGRAMS)</h3>
+<p>Để đảm bảo dễ đọc và kiểm soát chính xác mọi khóa ngoại, toàn bộ cơ sở dữ liệu gồm <strong>33 bảng bắt buộc</strong> (theo Phần 13) + <strong>9 bảng bổ trợ kiểm toán/khóa/hệ thống</strong> (tổng <strong>42 bảng</strong>) được trực quan hóa thành 3 miền liên kết chặt chẽ.</p>
+<h4 id="1-1-mien-a-nguoi-choi-ca-the-tinh-cach-di-truyen">1.1. Miền A: Người chơi, Cá thể, Tính cách &amp; Di truyền</h4>
+<div class="diagram-box"><div class="mermaid">erDiagram
+    users ||--|| player_profiles : "has_profile"
+    users ||--|| player_wallets : "owns_wallet"
+    users ||--o{ refresh_tokens : "sessions"
+    users ||--o{ fish_instances : "owns"
+    fish_species ||--o{ fish_instances : "classifies"
+    fish_instances ||--|| fish_stats : "has_stats"
+    fish_instances ||--|| fish_genetics : "has_8_genes"
+    fish_instances ||--|| fish_personalities : "has_personality"
+    fish_instances ||--|| personality_genetics : "has_p_alleles"
+    fish_instances ||--o{ personality_history : "logs_temperament"
+    fish_instances ||--o{ fish_growth_logs : "logs_growth"
+    fish_instances ||--o{ fish_audit_logs : "audit_trail"
+    personalities ||--o{ fish_personalities : "primary_secondary"
+    personality_traits ||--o{ fish_personalities : "hidden_trait"
+    fish_instances ||--o{ fish_relationships : "fish_a"
+    fish_instances ||--o{ fish_relationships : "fish_b"
+
+    users {
+        uuid id PK
+        varchar email UK
+        varchar username UK
+        varchar password_hash
+        varchar role
+        timestamptz deleted_at
+    }
+    fish_species {
+        varchar species_id PK
+        varchar vn_name
+        jsonb care_config
+        jsonb base_stats
+        jsonb skill_config
+        jsonb visual_rig_config
+    }
+    fish_instances {
+        uuid fish_id PK
+        varchar species_id FK
+        uuid owner_id FK
+        uuid breeder_id FK
+        uuid father_id FK
+        uuid mother_id FK
+        varchar nickname
+        varchar rarity
+        int level
+        float age_hours
+        varchar gender
+        varchar lock_state
+        uuid lock_ref_id
+        int version
+        int generation
+        timestamptz last_simulated_at
+        timestamptz deleted_at
+    }
+    fish_personalities {
+        uuid fish_id PK,FK
+        varchar primary_personality_id FK
+        varchar secondary_personality_id FK
+        varchar hidden_trait_id FK
+        boolean hidden_trait_unlocked
+        float vitality_axis
+        float social_axis
+        varchar temperament_label
+    }
+    fish_genetics {
+        uuid fish_id PK,FK
+        jsonb color_gene
+        jsonb pattern_gene
+        jsonb fin_gene
+        jsonb size_gene
+        jsonb vital_gene
+        jsonb combat_gene
+        jsonb skill_gene
+        jsonb personality_gene
+        varchar variant_code
+    }</div></div>
+<h4 id="1-2-mien-b-ho-ca-cham-soc-dinh-duong-lai-tao-gacha">1.2. Miền B: Hồ cá, Chăm sóc, Dinh dưỡng, Lai tạo &amp; Gacha</h4>
+<div class="diagram-box"><div class="mermaid">erDiagram
+    users ||--o{ aquariums : "owns"
+    aquariums ||--|| aquarium_environment : "env_state"
+    aquariums ||--o{ aquarium_fish : "houses"
+    fish_instances ||--o| aquarium_fish : "placed_in"
+    aquariums ||--o{ feeding_schedules : "auto_feed"
+    aquariums ||--o{ feeding_logs : "feed_history"
+    food_items ||--o{ feeding_logs : "used_food"
+    users ||--o{ inventory : "owns_items"
+    users ||--o{ breeding_records : "breeds"
+    fish_instances ||--o{ breeding_records : "father_or_mother"
+    gacha_banners ||--o{ gacha_history : "rolls"
+    gacha_banners ||--o{ gacha_pity_states : "pity_counter"
+    users ||--o{ gacha_history : "pulls"
+    users ||--o{ fish_shards : "collects_shards"
+
+    aquariums {
+        uuid id PK
+        uuid owner_id FK
+        varchar name
+        int capacity_liters
+        varchar theme_code
+        boolean is_public
+    }
+    aquarium_environment {
+        uuid aquarium_id PK,FK
+        float temperature_c
+        float water_quality
+        float cleanliness
+        int filter_tier
+        float filter_durability
+        jsonb plants_json
+        jsonb decor_json
+        float ecology_score
+        timestamptz last_simulated_at
+    }
+    breeding_records {
+        uuid id PK
+        uuid owner_id FK
+        uuid father_id FK
+        uuid mother_id FK
+        float inbreeding_coeff
+        varchar status
+        timestamptz completes_at
+        jsonb offspring_ids
+    }
+    gacha_history {
+        uuid id PK
+        uuid user_id FK
+        uuid banner_id FK
+        varchar rarity
+        varchar reward_type
+        uuid granted_fish_id FK
+        int pity_at_pull
+        timestamptz created_at
+    }</div></div>
+<h4 id="1-3-mien-c-auto-battle-cho-thuy-toc-kinh-te-nhiem-vu-cong-dong">1.3. Miền C: Auto Battle, Chợ Thủy Tộc, Kinh tế, Nhiệm vụ &amp; Cộng đồng</h4>
+<div class="diagram-box"><div class="mermaid">erDiagram
+    battle_matches ||--o{ battle_participants : "squads"
+    battle_matches ||--o{ battle_logs : "events"
+    users ||--o{ marketplace_listings : "lists"
+    fish_instances ||--o{ marketplace_listings : "listed_fish"
+    marketplace_listings ||--o{ marketplace_bids : "bids"
+    users ||--o{ marketplace_buy_orders : "orders"
+    users ||--o{ direct_trade_sessions : "trades"
+    marketplace_listings ||--o| trade_transactions : "settled_by"
+    users ||--o{ currency_transactions : "ledger"
+    quests ||--o{ player_quests : "assigned"
+    users ||--o{ player_quests : "progress"
+    users ||--o{ player_friends : "friendships"
+    guilds ||--o{ player_profiles : "members"
+    game_events ||--o{ gacha_banners : "event_banners"
+
+    battle_matches {
+        uuid id PK
+        varchar mode
+        varchar status
+        uuid winner_user_id FK
+        bigint battle_seed
+        int duration_ticks
+        jsonb initial_snapshot
+        timestamptz created_at
+    }
+    marketplace_listings {
+        uuid id PK
+        uuid seller_id FK
+        varchar asset_type
+        uuid fish_id FK
+        varchar listing_type
+        bigint price_gold
+        bigint highest_bid_gold
+        varchar status
+        int version
+        timestamptz expires_at
+    }
+    trade_transactions {
+        uuid id PK
+        varchar trade_type
+        uuid buyer_id FK
+        uuid seller_id FK
+        uuid fish_id FK
+        bigint gross_gold
+        bigint tax_gold
+        varchar idempotency_key UK
+        timestamptz created_at
+    }
+    currency_transactions {
+        uuid id PK
+        uuid user_id FK
+        varchar currency_type
+        bigint amount_delta
+        bigint balance_after
+        varchar reason_code
+        varchar ref_id
+        varchar idempotency_key UK
+        timestamptz created_at
+    }</div></div>
+<hr>
+<h3 id="2-dac-ta-chi-tiet-toan-bo-bang-postgresql">2. ĐẶC TẢ CHI TIẾT TOÀN BỘ BẢNG POSTGRESQL</h3>
+<h4 id="2-1-nhom-tai-khoan-ho-so">2.1. Nhóm Tài khoản &amp; Hồ sơ</h4>
+<div class="table-wrap"><table><thead><tr><th>Bảng</th><th>Khóa chính &amp; Khóa ngoại</th><th>Ràng buộc Unique &amp; Check</th><th>Chỉ mục (Indexes) quan trọng</th><th>Ghi chú nghiệp vụ</th></tr></thead><tbody><tr><td><code>users</code></td><td>PK <code>id</code> (UUID)</td><td>UK <code>email</code>, UK <code>username</code>; CHECK <code>role IN ('PLAYER','MOD','ADMIN')</code></td><td><code>idx_users_active (deleted_at)</code></td><td>Soft delete <code>deleted_at</code>, Argon2id <code>password_hash</code>.</td></tr><tr><td><code>refresh_tokens</code> <em>(bổ trợ)</em></td><td>PK <code>id</code>, FK <code>user_id -&gt; users.id</code></td><td>UK <code>token_hash</code></td><td><code>idx_rt_user_expires (user_id, expires_at)</code></td><td>Hỗ trợ rotation &amp; thu hồi token ngay lập tức.</td></tr><tr><td><code>player_profiles</code></td><td>PK <code>user_id</code> FK <code>-&gt; users.id</code>, FK <code>guild_id -&gt; guilds.id</code></td><td>CHECK <code>level &gt;= 1</code>, <code>pvp_elo &gt;= 0</code></td><td><code>idx_profile_elo (pvp_elo DESC)</code>, <code>idx_profile_prestige (prestige_score DESC)</code></td><td>Lưu cấp độ, danh hiệu, đội hình thủ PvP (<code>defense_squad_json</code>), thống kê triển lãm.</td></tr><tr><td><code>player_wallets</code></td><td>PK <code>user_id</code> FK <code>-&gt; users.id</code></td><td>CHECK <code>gold &gt;= 0 AND jade &gt;= 0 AND gacha_tickets &gt;= 0 AND prestige_points &gt;= 0 AND ecology_points &gt;= 0</code></td><td>PK index + <code>version</code> (Optimistic Lock)</td><td>Khóa <code>FOR UPDATE</code> trong mọi giao dịch tiền tệ.</td></tr><tr><td><code>currency_transactions</code></td><td>PK <code>id</code>, FK <code>user_id -&gt; users.id</code></td><td>UK <code>(user_id, idempotency_key, currency_type)</code></td><td><code>idx_ct_user_time (user_id, created_at DESC)</code>, <code>idx_ct_reason_time (reason_code, created_at DESC)</code></td><td><strong>Append-only ledger</strong> (không bao giờ UPDATE/DELETE), nguồn dữ liệu cho Economy Dashboard.</td></tr></tbody></table></div>
+<h4 id="2-2-nhom-loai-ca-the-fish-core">2.2. Nhóm Loài &amp; Cá thể (Fish Core)</h4>
+<div class="table-wrap"><table><thead><tr><th>Bảng</th><th>Khóa chính &amp; Khóa ngoại</th><th>Ràng buộc Unique &amp; Check</th><th>Chỉ mục (Indexes) quan trọng</th><th>Ghi chú nghiệp vụ</th></tr></thead><tbody><tr><td><code>fish_species</code></td><td>PK <code>species_id</code> (<code>varchar</code>)</td><td>UK <code>vn_name</code></td><td><code>idx_species_active (is_active)</code></td><td><strong>Data-Driven Config:</strong> <code>care_config</code>, <code>base_stats</code>, <code>skill_config</code>, <code>gene_pool_config</code>, <code>visual_rig_config</code>, <code>bio_description</code>.</td></tr><tr><td><code>fish_instances</code></td><td>PK <code>fish_id</code> (UUID), FK <code>species_id</code>, FK <code>owner_id -&gt; users.id</code>, FK <code>breeder_id -&gt; users.id</code>, FK <code>father_id -&gt; fish_instances.fish_id</code>, FK <code>mother_id -&gt; fish_instances.fish_id</code></td><td>CHECK <code>rarity IN ('N','R','SR','SSR','UR')</code>, CHECK <code>health BETWEEN 0 AND 100</code>, CHECK <code>hunger BETWEEN 0 AND 100</code>, CHECK <code>mood BETWEEN 0 AND 100</code>, CHECK <code>condition BETWEEN 0 AND 100</code>, CHECK <code>bond BETWEEN 0 AND 1000</code>, CHECK <code>lock_state IN ('FREE','LISTED_MARKET','IN_AUCTION','IN_TRADE','IN_BATTLE','BREEDING','RELEASED')</code></td><td><code>idx_fish_owner_active (owner_id, lock_state) WHERE deleted_at IS NULL</code>, <code>idx_fish_parents (father_id, mother_id)</code>, <code>idx_fish_species_rarity (species_id, rarity)</code></td><td>Chứa <code>born_at</code>, <code>created_at</code>, <code>last_simulated_at</code>, <code>generation</code>, <code>is_soulbound</code>, <code>fertility_charges</code>, <code>version</code> (Optimistic Lock), <code>ancestry_5gen_ids uuid[]</code> (GIN index để tính Wright's $F$ cực nhanh!).</td></tr><tr><td><code>fish_stats</code></td><td>PK <code>fish_id</code> FK <code>-&gt; fish_instances.fish_id</code></td><td>CHECK <code>hp &gt; 0 AND atk &gt; 0 AND def &gt;= 0 AND spd &gt; 0</code></td><td>PK index</td><td>Lưu <code>hp, atk, def, spd, crit, res</code>, <code>battle_stamina</code>, <code>skill_level</code>, <code>exhibition_score</code>, <code>power_rating</code>.</td></tr><tr><td><code>fish_genetics</code></td><td>PK <code>fish_id</code> FK <code>-&gt; fish_instances.fish_id</code></td><td>CHECK <code>variant_code IS NOT NULL</code></td><td><code>idx_genetics_variant (variant_code)</code></td><td>Lưu 8 cột JSONB cấu trúc rõ: <code>color_gene</code>, <code>pattern_gene</code>, <code>fin_gene</code>, <code>size_gene</code>, <code>vital_gene</code>, <code>combat_gene</code>, <code>skill_gene</code>, <code>personality_gene</code> (mỗi gen gồm <code>{ dominant, recessive, grade, mutation }</code>).</td></tr><tr><td><code>fish_growth_logs</code> <em>(bổ trợ)</em></td><td>PK <code>id</code>, FK <code>fish_id</code></td><td>—</td><td><code>idx_growth_fish_time (fish_id, occurred_at DESC)</code></td><td>Nhật ký đời cá (nở, lớn, lên cấp, thắng giải, đổi chủ).</td></tr><tr><td><code>fish_audit_logs</code> <em>(bổ trợ)</em></td><td>PK <code>id</code>, FK <code>fish_id</code>, FK <code>from_owner_id</code>, FK <code>to_owner_id</code></td><td>—</td><td><code>idx_audit_fish_time (fish_id, created_at DESC)</code></td><td><strong>Bất biến:</strong> ghi mọi sự kiện tạo cá, khóa/mở khóa, chuyển chủ, phóng sinh để kiểm toán chống nhân bản 100%.</td></tr></tbody></table></div>
+<h4 id="2-3-nhom-he-thong-tinh-cach-signature-feature">2.3. Nhóm Hệ thống Tính cách (Signature Feature)</h4>
+<div class="table-wrap"><table><thead><tr><th>Bảng</th><th>Khóa chính &amp; Khóa ngoại</th><th>Ràng buộc Unique &amp; Check</th><th>Chỉ mục (Indexes) quan trọng</th><th>Ghi chú nghiệp vụ</th></tr></thead><tbody><tr><td><code>personalities</code></td><td>PK <code>personality_id</code> (12 mã chuẩn)</td><td>UK <code>vn_name</code></td><td>PK index</td><td>Chứa vector trọng số gameplay (<code>modifiers_json</code>), điểm neo khí chất <code>(base_vitality, base_social)</code> và quy tắc AI.</td></tr><tr><td><code>personality_traits</code></td><td>PK <code>trait_id</code></td><td>UK <code>vn_name</code>, CHECK <code>category IN ('HIDDEN','EXALTED','REGIONAL')</code></td><td><code>idx_ptraits_cat (category)</code></td><td>Kho đặc điểm tính cách ẩn &amp; biến thể hiếm kèm <code>unlock_condition_json</code> và <code>effects_json</code>.</td></tr><tr><td><code>fish_personalities</code></td><td>PK <code>fish_id</code> FK, FK <code>primary_personality_id</code>, FK <code>secondary_personality_id</code>, FK <code>hidden_trait_id</code></td><td>CHECK <code>primary_personality_id &lt;&gt; secondary_personality_id</code>, CHECK <code>vitality_axis BETWEEN -100 AND 100</code>, CHECK <code>social_axis BETWEEN -100 AND 100</code></td><td><code>idx_fp_primary (primary_personality_id)</code>, <code>idx_fp_hidden (hidden_trait_id, hidden_trait_unlocked)</code></td><td>Theo dõi tiến độ khai phá tính cách ẩn (<code>unlock_progress_json</code>) và trạng thái khí chất hiện tại.</td></tr><tr><td><code>personality_history</code></td><td>PK <code>id</code>, FK <code>fish_id</code></td><td>—</td><td><code>idx_phist_fish_time (fish_id, changed_at DESC)</code></td><td>Ghi lại mọi lần chuyển ngưỡng khí chất kèm nguyên nhân (<code>CAUSE_FEEDING</code>, <code>CAUSE_CONFLICT</code>, <code>CAUSE_CARE</code>, <code>CAUSE_BATTLE</code>).</td></tr><tr><td><code>personality_genetics</code></td><td>PK <code>fish_id</code> FK</td><td>—</td><td>PK index</td><td>Lưu cặp alen tính cách (<code>dominant_allele</code>, <code>recessive_allele</code>, <code>hidden_potential_rate</code>, <code>inherited_from_map</code>) để phục vụ di truyền nhiều thế hệ.</td></tr><tr><td><code>fish_relationships</code></td><td>PK <code>id</code>, FK <code>fish_a_id</code>, FK <code>fish_b_id</code>, FK <code>aquarium_id</code></td><td><strong>CHECK <code>fish_a_id &lt; fish_b_id</code></strong>, UK <code>(fish_a_id, fish_b_id)</code>, CHECK <code>affinity_score BETWEEN -100 AND 100</code>, CHECK <code>status IN ('FRIENDLY','NEUTRAL','RIVAL','INCOMPATIBLE')</code></td><td><code>idx_frel_aquarium (aquarium_id)</code></td><td>Ràng buộc <code>fish_a_id &lt; fish_b_id</code> đảm bảo mỗi cặp cá chỉ có đúng 1 dòng quan hệ đối xứng duy nhất!</td></tr></tbody></table></div>
+<h4 id="2-4-nhom-ho-ca-cham-soc-dinh-duong-lai-tao">2.4. Nhóm Hồ cá, Chăm sóc, Dinh dưỡng &amp; Lai tạo</h4>
+<div class="table-wrap"><table><thead><tr><th>Bảng</th><th>Khóa chính &amp; Khóa ngoại</th><th>Ràng buộc Unique &amp; Check</th><th>Chỉ mục (Indexes) quan trọng</th><th>Ghi chú nghiệp vụ</th></tr></thead><tbody><tr><td><code>aquariums</code></td><td>PK <code>id</code>, FK <code>owner_id -&gt; users.id</code></td><td>CHECK <code>capacity_liters &gt;= 20</code></td><td><code>idx_aq_owner (owner_id) WHERE deleted_at IS NULL</code></td><td>Hỗ trợ mở rộng nhiều hồ cho người chơi lâu năm.</td></tr><tr><td><code>aquarium_environment</code></td><td>PK <code>aquarium_id</code> FK <code>-&gt; aquariums.id</code></td><td>CHECK <code>water_quality BETWEEN 0 AND 100</code>, CHECK <code>cleanliness BETWEEN 0 AND 100</code>, CHECK <code>ecology_score BETWEEN 0 AND 100</code></td><td><code>idx_aqenv_eco (ecology_score DESC)</code></td><td>Lưu nhiệt độ, bộ lọc, danh sách cây thủy sinh &amp; trang trí đã đặt tọa độ 2.5D, <code>last_simulated_at</code>.</td></tr><tr><td><code>aquarium_fish</code></td><td>PK <code>id</code>, FK <code>aquarium_id</code>, FK <code>fish_id</code></td><td><strong>UK <code>fish_id</code></strong> (1 cá chỉ ở tối đa 1 hồ tại cùng thời điểm!)</td><td><code>idx_aqfish_aq (aquarium_id)</code></td><td>Lưu <code>placed_at</code> và tầng bơi ưu thích.</td></tr><tr><td><code>food_items</code></td><td>PK <code>food_id</code></td><td>CHECK <code>category IN ('BASIC','HIGH_PROTEIN','PIGMENT','RECOVERY','SPECIAL')</code></td><td><code>idx_food_cat (category)</code></td><td>Lưu tác động chi tiết lên đói, sức khỏe, sắc tố, khí chất, độ đục nước, giá bán.</td></tr><tr><td><code>inventory</code></td><td>PK <code>id</code>, FK <code>user_id</code></td><td>UK <code>(user_id, item_type, item_code)</code>, CHECK <code>quantity &gt;= 0</code></td><td><code>idx_inv_user_type (user_id, item_type)</code></td><td>Kho hợp nhất cho thức ăn, vật phẩm lai tạo, cây thủy sinh, đồ trang trí, vé phụ trợ.</td></tr><tr><td><code>feeding_schedules</code> <em>(bổ trợ)</em></td><td>PK <code>id</code>, FK <code>aquarium_id</code>, FK <code>food_id</code></td><td>CHECK <code>hour_utc BETWEEN 0 AND 23</code>, CHECK <code>quantity &gt; 0</code></td><td><code>idx_fsched_aq (aquarium_id, is_enabled)</code></td><td>Lịch cho ăn tự động chạy trong Offline Catch-up Simulation.</td></tr><tr><td><code>feeding_logs</code></td><td>PK <code>id</code>, FK <code>aquarium_id</code>, FK <code>food_id</code>, FK <code>fed_by_user_id</code></td><td>—</td><td><code>idx_flog_aq_time (aquarium_id, fed_at DESC)</code></td><td>Ghi nhận cả cho ăn thủ công, tự động và bạn bè tặng.</td></tr><tr><td><code>breeding_records</code></td><td>PK <code>id</code>, FK <code>owner_id</code>, FK <code>father_id</code>, FK <code>mother_id</code></td><td>CHECK <code>father_id &lt;&gt; mother_id</code>, CHECK <code>inbreeding_coeff &gt;= 0 AND inbreeding_coeff &lt; 1</code>, CHECK <code>status IN ('IN_PROGRESS','READY','CLAIMED','CANCELLED')</code></td><td><code>idx_breed_owner_status (owner_id, status)</code></td><td>Lưu toàn bộ dữ liệu tính toán gen, hệ số $F$, chi phí đã tiêu và mảng <code>offspring_ids</code>.</td></tr></tbody></table></div>
+<h4 id="2-5-nhom-gacha-auto-battle">2.5. Nhóm Gacha &amp; Auto Battle</h4>
+<div class="table-wrap"><table><thead><tr><th>Bảng</th><th>Khóa chính &amp; Khóa ngoại</th><th>Ràng buộc Unique &amp; Check</th><th>Chỉ mục (Indexes) quan trọng</th><th>Ghi chú nghiệp vụ</th></tr></thead><tbody><tr><td><code>gacha_banners</code></td><td>PK <code>id</code>, FK <code>event_id -&gt; game_events.id</code> (nullable)</td><td>UK <code>code</code>, CHECK <code>banner_type IN ('FISH','VARIANT','ITEM','DECOR')</code></td><td><code>idx_banner_active (is_active, starts_at, ends_at)</code></td><td>Chứa bảng xác suất công khai <code>rates_json</code>, <code>pity_config_json</code>, <code>featured_pool_json</code>.</td></tr><tr><td><code>gacha_pity_states</code> <em>(bổ trợ)</em></td><td>PK <code>id</code>, FK <code>user_id</code>, FK <code>banner_type_key</code></td><td>UK <code>(user_id, banner_type_key)</code></td><td>PK/UK index</td><td>Theo dõi <code>pulls_since_sr</code>, <code>pulls_since_ssr</code>, <code>pulls_since_ur_featured</code> bảo lưu xuyên banner cùng loại.</td></tr><tr><td><code>gacha_history</code></td><td>PK <code>id</code>, FK <code>user_id</code>, FK <code>banner_id</code>, FK <code>granted_fish_id</code></td><td>—</td><td><code>idx_ghist_user_time (user_id, created_at DESC)</code></td><td>Lịch sử quay minh bạch cho người chơi và kiểm toán xác suất.</td></tr><tr><td><code>fish_shards</code> <em>(bổ trợ)</em></td><td>PK <code>id</code>, FK <code>user_id</code>, FK <code>species_id</code></td><td>UK <code>(user_id, species_id, rarity)</code>, CHECK <code>amount &gt;= 0</code></td><td><code>idx_shards_user (user_id)</code></td><td>Mảnh cá dùng đổi trực tiếp cá giống (chống "xui không bao giờ ra").</td></tr><tr><td><code>battle_matches</code></td><td>PK <code>id</code>, FK <code>winner_user_id</code></td><td>CHECK <code>mode IN ('PVE','PVP','RANKED','TOURNAMENT','BOSS')</code>, CHECK <code>duration_ticks &gt; 0</code></td><td><code>idx_bmatch_mode_time (mode, created_at DESC)</code></td><td>Lưu <code>battle_seed</code>, <code>initial_snapshot_json</code>, <code>rewards_json</code>, <code>elo_delta_json</code>.</td></tr><tr><td><code>battle_participants</code></td><td>PK <code>id</code>, FK <code>match_id -&gt; battle_matches.id</code>, FK <code>user_id</code> (nullable với AI PvE/Boss)</td><td>UK <code>(match_id, side)</code></td><td><code>idx_bpart_user_time (user_id, created_at DESC)</code></td><td>Lưu <code>squad_fish_ids</code>, <code>species_ids</code>, <code>personality_ids</code> (phục vụ thống kê winrate theo loài &amp; tính cách trên Admin Dashboard!).</td></tr><tr><td><code>battle_logs</code></td><td>PK <code>id</code>, FK <code>match_id -&gt; battle_matches.id</code></td><td>—</td><td><code>idx_blog_match_chunk (match_id, chunk_index)</code></td><td>Lưu sự kiện chiến đấu đã nén dạng JSONB chunk (<code>events_json</code>) để tải Replay siêu nhanh mà không làm phình số dòng bảng.</td></tr></tbody></table></div>
+<h4 id="2-6-nhom-marketplace-xa-hoi-nhiem-vu-su-kien">2.6. Nhóm Marketplace, Xã hội, Nhiệm vụ &amp; Sự kiện</h4>
+<div class="table-wrap"><table><thead><tr><th>Bảng</th><th>Khóa chính &amp; Khóa ngoại</th><th>Ràng buộc Unique &amp; Check</th><th>Chỉ mục (Indexes) quan trọng</th><th>Ghi chú nghiệp vụ</th></tr></thead><tbody><tr><td><code>marketplace_listings</code></td><td>PK <code>id</code>, FK <code>seller_id</code>, FK <code>fish_id</code> (nullable), FK <code>highest_bidder_id</code></td><td>CHECK <code>listing_type IN ('FIXED','AUCTION')</code>, CHECK <code>status IN ('ACTIVE','SOLD','CANCELLED','EXPIRED')</code>, CHECK <code>price_gold &gt; 0</code>, <strong>Partial UK <code>(fish_id) WHERE status = 'ACTIVE'</code></strong></td><td><code>idx_mlist_active_search (status, species_id, rarity, price_gold)</code>, <code>idx_mlist_expires (status, expires_at)</code></td><td>Partial unique index trên <code>fish_id WHERE status = 'ACTIVE'</code> khóa cứng ở tầng DB: <strong>1 con cá không thể xuất hiện trên 2 bài bán cùng lúc!</strong></td></tr><tr><td><code>marketplace_bids</code> <em>(bổ trợ)</em></td><td>PK <code>id</code>, FK <code>listing_id</code>, FK <code>bidder_id</code></td><td>CHECK <code>bid_amount &gt; 0</code></td><td><code>idx_mbid_listing_amt (listing_id, bid_amount DESC)</code></td><td>Theo dõi lịch sử trả giá &amp; hoàn ký quỹ cho người bị vượt giá.</td></tr><tr><td><code>marketplace_buy_orders</code> <em>(bổ trợ)</em></td><td>PK <code>id</code>, FK <code>buyer_id</code>, FK <code>species_id</code></td><td>CHECK <code>offer_gold &gt; 0</code>, CHECK <code>status IN ('OPEN','FILLED','CANCELLED')</code></td><td><code>idx_mbo_species_open (species_id, status, offer_gold DESC)</code></td><td>Lưu tiêu chí lọc gen/tính cách/giới tính &amp; số Vàng ký quỹ.</td></tr><tr><td><code>direct_trade_sessions</code> <em>(bổ trợ)</em></td><td>PK <code>id</code>, FK <code>initiator_id</code>, FK <code>partner_id</code></td><td>CHECK <code>initiator_id &lt;&gt; partner_id</code>, CHECK <code>status IN ('OPEN','LOCKED','COMPLETED','CANCELLED')</code></td><td><code>idx_dtrade_users (initiator_id, partner_id, status)</code></td><td>Hỗ trợ xác nhận 2 bước (<code>initiator_confirmed</code>, <code>partner_confirmed</code>, reset cả 2 về <code>false</code> khi có bất kỳ chỉnh sửa nào).</td></tr><tr><td><code>trade_transactions</code></td><td>PK <code>id</code>, FK <code>listing_id</code>, FK <code>buyer_id</code>, FK <code>seller_id</code>, FK <code>fish_id</code></td><td>UK <code>idempotency_key</code></td><td><code>idx_ttrans_time (created_at DESC)</code>, <code>idx_ttrans_buyer (buyer_id)</code>, <code>idx_ttrans_seller (seller_id)</code></td><td>Sổ cái kiểm toán mọi giao dịch chợ, đấu giá, lệnh đặt mua và trao đổi trực tiếp.</td></tr><tr><td><code>quests</code></td><td>PK <code>quest_id</code></td><td>CHECK <code>quest_type IN ('DAILY','WEEKLY','TUTORIAL','ACHIEVEMENT','EVENT')</code></td><td><code>idx_quests_type (quest_type, is_active)</code></td><td>Định nghĩa điều kiện mục tiêu &amp; phần thưởng data-driven.</td></tr><tr><td><code>player_quests</code></td><td>PK <code>id</code>, FK <code>user_id</code>, FK <code>quest_id</code></td><td>UK <code>(user_id, quest_id, period_key)</code></td><td><code>idx_pquest_user_status (user_id, status)</code></td><td><code>period_key</code> (ví dụ <code>2026-12-15</code> cho Daily) giúp reset sạch sẽ không cần xóa lịch sử.</td></tr><tr><td><code>guilds</code></td><td>PK <code>id</code>, FK <code>leader_id -&gt; users.id</code></td><td>UK <code>name</code>, UK <code>tag</code></td><td><code>idx_guilds_level (level DESC)</code></td><td>Đã chuẩn hóa schema sẵn từ đầu; mở khóa gameplay bang hội ở giai đoạn hậu MVP.</td></tr><tr><td><code>player_friends</code></td><td>PK <code>id</code>, FK <code>user_a_id</code>, FK <code>user_b_id</code></td><td>CHECK <code>user_a_id &lt; user_b_id</code>, UK <code>(user_a_id, user_b_id)</code>, CHECK <code>status IN ('PENDING','ACCEPTED','BLOCKED')</code></td><td><code>idx_friends_a (user_a_id, status)</code>, <code>idx_friends_b (user_b_id, status)</code></td><td>Lưu kèm <code>requester_id</code> và <code>last_gift_at</code> để kiểm soát giới hạn tặng thức ăn mỗi ngày.</td></tr><tr><td><code>game_events</code></td><td>PK <code>id</code></td><td>UK <code>code</code>, CHECK <code>ends_at &gt; starts_at</code></td><td><code>idx_events_window (is_active, starts_at, ends_at)</code></td><td>Quản lý mùa giải, lễ hội Tết/Trung Thu/Lễ hội Sông Nước, hệ số thưởng.</td></tr></tbody></table></div>
+<hr>
+<h3 id="3-chien-luoc-migration-seed-data-transaction-integrity">3. CHIẾN LƯỢC MIGRATION, SEED DATA &amp; TRANSACTION INTEGRITY</h3>
+<ol><li><strong>Prisma Migrations chuẩn hóa:</strong> Mọi thay đổi schema sinh migration SQL có kiểm soát (<code>prisma migrate dev</code> ở local, <code>prisma migrate deploy</code> ở staging/prod); không bao giờ dùng <code>db push</code> trên production.</li><li><strong>Idempotent Seed Data (<code>apps/api/prisma/seed.ts</code>):</strong><ul class="nested-list"><li>Nạp toàn bộ <code>10 fish_species</code> từ <code>packages/game-data</code> (M1 kích hoạt sẵn 3 loài tân thủ, M2 kích hoạt đủ 10 loài).</li><li>Nạp <code>12 personalities</code> + <code>12 personality_traits</code> (ẩn &amp; hiếm).</li><li>Nạp <code>15 food_items</code> phủ đủ 5 nhóm dinh dưỡng.</li><li>Nạp <code>gacha_banners</code> chuẩn (có bảng tỷ lệ &amp; pity công khai), danh mục <code>quests</code> tân thủ/ngày/tuần, và 1 tài khoản Admin mẫu (chỉ ở môi trường dev).</li></ul></li><li><strong>Chuẩn Transaction PostgreSQL:</strong><ul class="nested-list"><li>Thao tác thường (đổi tên, cập nhật UI): <code>READ COMMITTED</code>.</li><li>Thao tác kinh tế / Chuyển chủ cá / Gacha / Lai tạo: <code>prisma.$transaction</code> kết hợp <code>SELECT ... FOR UPDATE</code> sắp xếp cố định theo <code>id ASC</code> + kiểm tra <code>version</code> + ghi sổ cái kép <code>currency_transactions</code> &amp; <code>fish_audit_logs</code>.</li></ul></li></ol>
+<hr>
+<div id="phan-5" class="part-anchor"></div>
+<h2 id="phan-5-cau-truc-thu-muc-du-an-monorepo" class="major-section">PHẦN 5. CẤU TRÚC THƯ MỤC DỰ ÁN (MONOREPO)</h2>
+<p>Sử dụng <strong>npm Workspaces</strong> (tương thích sẵn với <code>node v22</code> &amp; <code>npm 10.9</code> trên máy cục bộ, không cần cài thêm công cụ quản lý gói lạ):</p>
+<pre class="code-block"><code class="lang-text">e:\game\ca\
+├── package.json                        # Root npm workspaces, scripts chung (dev, build, test, lint)
+├── tsconfig.base.json                  # Strict TypeScript config dùng chung
+├── .env.example                        # Mẫu biến môi trường (DB, Redis, JWT, CORS)
+├── .gitignore
+├── README.md                           # Hướng dẫn cài đặt &amp; chạy dự án
+│
+├── docs/                               # Tài liệu kiến trúc &amp; thiết kế sống (cập nhật sau mỗi Milestone)
+│   ├── 01-feasibility-and-risks.md
+│   ├── 02-game-design-document.md
+│   ├── 03-technical-design-and-architecture.md
+│   ├── 04-database-erd-and-schema.md
+│   ├── 05-ui-ux-blueprint-and-assets.md
+│   ├── 06-mvp-roadmap.md
+│   └── milestone-reports/              # Báo cáo hoàn thành &amp; ảnh chụp thực tế sau M1, M2, M3
+│
+├── infra/                              # Hạ tầng triển khai Docker / Nginx / Backup
+│   ├── docker-compose.yml              # Dev &amp; Staging (postgres, redis, api, web, nginx)
+│   ├── docker-compose.prod.yml         # Production overrides + resource limits
+│   ├── nginx/
+│   │   └── default.conf                # Reverse proxy HTTPS, gzip, WebSocket upgrade
+│   └── scripts/
+│       ├── backup-db.sh                # Tự động pg_dump + rotation
+│       └── verify-env.mjs              # Kiểm tra kết nối Postgres &amp; Redis trước khi boot
+│
+├── packages/                           # Thư viện nội bộ dùng chung giữa Backend &amp; Frontend
+│   ├── shared-types/                   # Contracts DTO, Enums, API Responses, WS Events
+│   │   └── src/
+│   │       ├── enums/                  # Rarity, PersonalityId, GeneType, LockState, BattleMode...
+│   │       ├── dto/                    # Typed payloads cho 12 màn hình &amp; 17 module
+│   │       └── ws-events.ts
+│   │
+│   ├── game-data/                      # Dữ liệu cấu hình mở rộng (Data-Driven Config, KHÔNG chứa logic)
+│   │   └── src/
+│   │       ├── species/                # 10 file JSON/TS cho 10 loài cá Việt (thêm loài mới chỉ thêm file!)
+│   │       ├── personalities/          # Ma trận 12 tính cách, điểm neo khí chất, bảng tính cách ẩn
+│   │       ├── genetics/               # Bảng alen 8 gen, quy tắc trội/lặn/đột biến, 30+ biến thể
+│   │       ├── foods/                  # 5 nhóm thức ăn &amp; hệ số tác động
+│   │       ├── aquariums/              # Hạng hồ, bộ lọc, cây thủy sinh, đồ trang trí Việt
+│   │       ├── skills/                 # Thông số kỹ năng chủ động/bị động &amp; hiệu ứng
+│   │       └── gacha/                  # Tỷ lệ công khai, bảng pity, cửa hàng mảnh
+│   │
+│   └── game-core/                      # Pure TypeScript Engines (100% deterministic, zero DB/DOM deps)
+│       └── src/
+│           ├── prng/                   # Xoroshiro128** seeded PRNG
+│           ├── simulation/             # Offline aquarium catch-up, water ecology, mood/temperament drift
+│           ├── personality/            # Vector hành vi, tính quan hệ bạn hồ, kiểm tra mở tính cách ẩn
+│           ├── genetics/               # Mendel/Polygenic inheritance, Wright's F inbreeding calculator
+│           ├── combat/                 # Auto Battle 3v3 tick simulator, AI policy theo tính cách
+│           └── economy/                # Công thức thuế, định giá tham chiếu, chi phí lai tạo
+│
+├── apps/
+│   ├── api/                            # Backend NestJS Modular Monolith
+│   │   ├── Dockerfile
+│   │   ├── prisma/
+│   │   │   ├── schema.prisma           # Toàn bộ 35+ bảng PostgreSQL
+│   │   │   ├── migrations/             # Prisma SQL migrations có kiểm soát phiên bản
+│   │   │   └── seed.ts                 # Seed 10 loài cá, 12 tính cách, thức ăn, banner, nhiệm vụ, tài khoản demo
+│   │   ├── src/
+│   │   │   ├── main.ts
+│   │   │   ├── app.module.ts
+│   │   │   ├── common/                 # Guards, Interceptors, Idempotency, Redis Lock, Exception Filters, PrismaService
+│   │   │   └── modules/                # ĐÚNG 17 MODULE ĐỘC LẬP
+│   │   │       ├── auth/
+│   │   │       ├── player/
+│   │   │       ├── fish/
+│   │   │       ├── aquarium/
+│   │   │       ├── care/
+│   │   │       ├── food/
+│   │   │       ├── personality/
+│   │   │       ├── genetics/
+│   │   │       ├── breeding/
+│   │   │       ├── gacha/
+│   │   │       ├── battle/
+│   │   │       ├── multiplayer/
+│   │   │       ├── marketplace/
+│   │   │       ├── economy/
+│   │   │       ├── quest/
+│   │   │       ├── event/
+│   │   │       └── admin/
+│   │   └── test/                       # Unit + Integration + Concurrency/Anti-Dupe E2E tests
+│   │
+│   └── web/                            # Frontend React + TypeScript + Vite + Phaser 3
+│       ├── Dockerfile
+│       ├── index.html
+│       ├── public/
+│       │   └── assets/                 # Atlases 2.5D, SVG/PNG anatomy parts, water textures, SFX
+│       └── src/
+│           ├── main.tsx
+│           ├── app/                    # Router, Providers, QueryClient, AuthGuard
+│           ├── design-system/          # Tokens (màu men ngọc, gỗ sơn mài, typography), Button, Modal, Tooltip, Toast, Skeleton
+│           ├── services/               # Typed REST API client, WebSocket client, Idempotency helper
+│           ├── stores/                 # Zustand UI/Session state (đồng bộ từ server, không làm nguồn sự thật)
+│           ├── game/                   # Phaser 3 2.5D Engine
+│           │   ├── EventBus.ts         # Typed bridge giữa React &amp; Phaser
+│           │   ├── PhaserGame.ts       # Bootstrap WebGL + Responsive Scale Manager
+│           │   ├── scenes/
+│           │   │   ├── BootScene.ts
+│           │   │   ├── AquariumScene.ts     # Hồ 2.5D Parallax, ánh sáng caustic, AI cá bơi theo tính cách
+│           │   │   └── BattleScene.ts       # Đấu trường Auto Battle 3v3 &amp; Replay Player
+│           │   ├── entities/
+│           │   │   ├── FishRig25D.ts        # Render đa lớp giải phẫu riêng theo loài + shader biến thể
+│           │   │   ├── FishSteeringAI.ts    # Hành vi bơi, ẩn nấp, tranh ăn, đuổi nhau theo tính cách
+│           │   │   ├── FoodParticle.ts
+│           │   │   └── SkillVfx.ts
+│           │   └── shaders/
+│           │       ├── WaterCausticPipeline.ts
+│           │       └── FishTintPatternPipeline.ts
+│           ├── screens/                # ĐÚNG 12 MÀN HÌNH CHÍNH
+│           │   ├── AquariumHomeScreen.tsx
+│           │   ├── FishCollectionScreen.tsx
+│           │   ├── FishDetailScreen.tsx
+│           │   ├── FeedingCareScreen.tsx
+│           │   ├── BreedingScreen.tsx
+│           │   ├── GachaScreen.tsx
+│           │   ├── BattleScreen.tsx
+│           │   ├── MarketplaceScreen.tsx
+│           │   ├── ProfileScreen.tsx
+│           │   ├── FriendsScreen.tsx
+│           │   ├── RankingScreen.tsx
+│           │   └── SettingsScreen.tsx
+│           └── components/             # HUD, FishCard, PedigreeTree, PersonalityRadar, CustomConfirmModal</code></pre>
+<hr>
+<hr>
+<div id="phan-6" class="part-anchor"></div>
+<h2 id="phan-6-api-specification-rest-v1-websocket" class="major-section">PHẦN 6. API SPECIFICATION (REST v1 &amp; WEBSOCKET)</h2>
+<h3 id="3-1-chuan-chung-rest-api">3.1. Chuẩn chung REST API</h3>
+<ul><li><strong>Base URL:</strong> <code>/api/v1</code></li><li><strong>Authentication:</strong> <code>Authorization: Bearer &lt;access_token&gt;</code> (kèm Refresh cookie HttpOnly).</li><li><strong>Idempotency:</strong> Mọi endpoint giao dịch/tiêu hao/lai tạo/gacha bắt buộc header <code>Idempotency-Key: &lt;uuid-v4&gt;</code>.</li><li><strong>Chuẩn Response thành công:</strong></li></ul>
+<pre class="code-block"><code class="lang-json">  {
+    "success": true,
+    "data": { ... },
+    "meta": { "serverTime": "2026-12-15T10:00:00.000Z", "requestId": "req_..." }
+  }</code></pre>
+<ul><li><strong>Chuẩn Response lỗi:</strong></li></ul>
+<pre class="code-block"><code class="lang-json">  {
+    "success": false,
+    "error": {
+      "code": "FISH_LOCKED_IN_MARKET",
+      "message": "Cá thể đang được đăng bán trên Chợ Thủy Tộc, không thể lai tạo.",
+      "details": { "fishId": "...", "lockState": "LISTED_MARKET" }
+    }
+  }</code></pre>
+<h3 id="3-2-danh-muc-endpoint-chi-tiet-theo-module">3.2. Danh mục Endpoint chi tiết theo Module</h3>
+<h4 id="1-auth-player-authmodule-playermodule">1. Auth &amp; Player (<code>AuthModule</code>, <code>PlayerModule</code>)</h4>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Endpoint</th><th>Mô tả &amp; Payload chính</th></tr></thead><tbody><tr><td><code>POST</code></td><td><code>/auth/register</code></td><td>Đăng ký tài khoản (<code>username</code>, <code>email</code>, <code>password</code>) → tự tạo profile, ví khởi đầu, hồ 40L và 3 cá tân thủ (M1).</td></tr><tr><td><code>POST</code></td><td><code>/auth/login</code></td><td>Đăng nhập → trả <code>accessToken</code> + set Refresh Cookie.</td></tr><tr><td><code>POST</code></td><td><code>/auth/refresh</code></td><td>Xoay vòng Refresh Token.</td></tr><tr><td><code>POST</code></td><td><code>/auth/logout</code></td><td>Thu hồi phiên đăng nhập.</td></tr><tr><td><code>GET</code></td><td><code>/players/me</code></td><td>Hồ sơ người chơi, ví 5 loại tiền tệ, cấp độ, danh hiệu, cấu hình.</td></tr><tr><td><code>PATCH</code></td><td><code>/players/me</code></td><td>Cập nhật tên hiển thị, tiểu sử, khung avatar.</td></tr><tr><td><code>GET</code></td><td><code>/players/:playerId/public</code></td><td>Xem hồ sơ công khai &amp; danh sách hồ mở cho khách thăm.</td></tr></tbody></table></div>
+<h4 id="2-fish-personality-genetics-fishmodule-personalitymodule-geneticsmodule">2. Fish, Personality &amp; Genetics (<code>FishModule</code>, <code>PersonalityModule</code>, <code>GeneticsModule</code>)</h4>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Endpoint</th><th>Mô tả &amp; Payload chính</th></tr></thead><tbody><tr><td><code>GET</code></td><td><code>/species</code></td><td>Lấy danh mục toàn bộ loài cá (data-driven config + chỉ số chuẩn + mô tả sinh học).</td></tr><tr><td><code>GET</code></td><td><code>/fish</code></td><td>Danh sách cá thuộc sở hữu (<code>?speciesId=&amp;rarity=&amp;personality=&amp;lockState=&amp;aquariumId=&amp;page=&amp;limit=</code>).</td></tr><tr><td><code>GET</code></td><td><code>/fish/:fishId</code></td><td>Chi tiết đầy đủ 1 cá thể: chỉ số sinh học, chỉ số chiến đấu, tính cách chính/phụ/khí chất/ẩn, 8 gen, lịch sử phát triển.</td></tr><tr><td><code>PATCH</code></td><td><code>/fish/:fishId/nickname</code></td><td>Đổi biệt danh cho cá.</td></tr><tr><td><code>GET</code></td><td><code>/fish/:fishId/pedigree</code></td><td>Cây phả hệ đa thế hệ (tối đa 5 đời gần nhất + thông tin <code>breeder_id</code>).</td></tr><tr><td><code>GET</code></td><td><code>/fish/:fishId/personality-history</code></td><td>Lịch sử biến đổi khí chất &amp; tiến độ mở khóa tính cách ẩn.</td></tr><tr><td><code>POST</code></td><td><code>/fish/:fishId/release</code></td><td><strong>Phóng sinh sinh thái</strong> (soft-delete cá <code>FREE</code>, cộng Điểm Sinh Thái &amp; Mảnh Gen). Bắt buộc <code>Idempotency-Key</code>.</td></tr></tbody></table></div>
+<h4 id="3-aquarium-care-food-aquariummodule-caremodule-foodmodule">3. Aquarium, Care &amp; Food (<code>AquariumModule</code>, <code>CareModule</code>, <code>FoodModule</code>)</h4>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Endpoint</th><th>Mô tả &amp; Payload chính</th></tr></thead><tbody><tr><td><code>GET</code></td><td><code>/aquariums</code></td><td>Danh sách hồ của tôi (tự động chạy <code>catchUp</code> trước khi trả về).</td></tr><tr><td><code>GET</code></td><td><code>/aquariums/:aquariumId</code></td><td>Chi tiết hồ: thông số nước, lọc, cây, trang trí, danh sách cá trong hồ, ma trận quan hệ <code>fish_relationships</code>.</td></tr><tr><td><code>POST</code></td><td><code>/aquariums/:aquariumId/sync</code></td><td>Kích hoạt đồng bộ mô phỏng mới nhất và trả về delta sự kiện đã xảy ra khi offline.</td></tr><tr><td><code>POST</code></td><td><code>/aquariums/:aquariumId/fish</code></td><td>Thả cá vào hồ / rút cá ra kho (<code>{ fishId, action: "ADD" | "REMOVE" }</code>). Kiểm tra dung tích &amp; cảnh báo xung đột.</td></tr><tr><td><code>POST</code></td><td><code>/aquariums/:aquariumId/feed</code></td><td>Cho cá ăn (<code>{ foodItemId, quantity, dropPosition: { x, y }, targetFishId? }</code>). Trừ kho, tính hấp thụ theo tính cách, ghi <code>feeding_logs</code>.</td></tr><tr><td><code>POST</code></td><td><code>/aquariums/:aquariumId/clean</code></td><td>Thay nước &amp; vệ sinh hồ (tăng <code>cleanliness</code> &amp; <code>water_quality</code>).</td></tr><tr><td><code>POST</code></td><td><code>/aquariums/:aquariumId/interact</code></td><td>Tương tác chạm/vuốt ve 1 cá thể (<code>{ fishId, interactionType }</code>) → phản ứng theo tính cách &amp; tăng Bond (có cooldown).</td></tr><tr><td><code>PATCH</code></td><td><code>/aquariums/:aquariumId/environment</code></td><td>Chỉnh nhiệt độ sưởi/làm mát, thay đổi cây thủy sinh/trang trí, nâng cấp bộ lọc.</td></tr><tr><td><code>GET</code> / <code>PUT</code></td><td><code>/aquariums/:aquariumId/feeding-schedules</code></td><td>Xem &amp; cấu hình lịch cho ăn tự động khi offline.</td></tr><tr><td><code>GET</code></td><td><code>/inventory</code></td><td>Kho thức ăn, vật phẩm lai tạo, trang trí, mảnh cá.</td></tr><tr><td><code>POST</code></td><td><code>/shop/food/buy</code></td><td>Mua thức ăn/vật tư hồ bằng Vàng hoặc Điểm Sinh Thái (<code>Idempotency-Key</code>).</td></tr></tbody></table></div>
+<h4 id="4-breeding-breedingmodule">4. Breeding (<code>BreedingModule</code>)</h4>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Endpoint</th><th>Mô tả &amp; Payload chính</th></tr></thead><tbody><tr><td><code>POST</code></td><td><code>/breeding/preview</code></td><td>Kiểm tra tương thích 2 cá (<code>{ fatherId, motherId }</code>): trả về hệ số cận huyết $F$, trạng thái hợp lệ, xác suất gen/tính cách, chi phí.</td></tr><tr><td><code>POST</code></td><td><code>/breeding/start</code></td><td>Bắt đầu ép đẻ (<code>{ fatherId, motherId, itemIds? }</code>, <code>Idempotency-Key</code>). Khóa bố mẹ, trừ tài nguyên &amp; lượt sinh sản.</td></tr><tr><td><code>GET</code></td><td><code>/breeding/records</code></td><td>Danh sách các phiên đang ấp và lịch sử lai tạo.</td></tr><tr><td><code>POST</code></td><td><code>/breeding/records/:recordId/claim</code></td><td>Nhận cá con <code>FRY</code> khi hoàn tất thời gian ấp (<code>Idempotency-Key</code>).</td></tr></tbody></table></div>
+<h4 id="5-gacha-gachamodule">5. Gacha (<code>GachaModule</code>)</h4>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Endpoint</th><th>Mô tả &amp; Payload chính</th></tr></thead><tbody><tr><td><code>GET</code></td><td><code>/gacha/banners</code></td><td>Danh sách banner đang mở, tỷ lệ công khai, trạng thái pity cá nhân.</td></tr><tr><td><code>POST</code></td><td><code>/gacha/pull</code></td><td>Quay 1 lần hoặc 10 lần (<code>{ bannerId, count: 1 | 10, paymentType: "TICKET" | "JADE" }</code>, <code>Idempotency-Key</code>).</td></tr><tr><td><code>GET</code></td><td><code>/gacha/history</code></td><td>Lịch sử quay phân trang (minh bạch tuyệt đối).</td></tr><tr><td><code>POST</code></td><td><code>/gacha/shards/exchange</code></td><td>Đổi mảnh cá lấy cá giống mục tiêu (<code>{ speciesId, rarity }</code>, <code>Idempotency-Key</code>).</td></tr></tbody></table></div>
+<h4 id="6-auto-battle-battlemodule">6. Auto Battle (<code>BattleModule</code>)</h4>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Endpoint</th><th>Mô tả &amp; Payload chính</th></tr></thead><tbody><tr><td><code>GET</code></td><td><code>/battles/pve/stages</code></td><td>Danh sách ải PvE Sông Nước Việt Nam &amp; tiến độ vượt ải.</td></tr><tr><td><code>GET</code></td><td><code>/battles/pvp/opponents</code></td><td>Danh sách đối thủ PvP/Ranked phù hợp MMR.</td></tr><tr><td><code>PUT</code></td><td><code>/battles/defense-squad</code></td><td>Thiết lập đội hình 3 cá phòng thủ PvP.</td></tr><tr><td><code>POST</code></td><td><code>/battles/start</code></td><td>Khởi chạy trận đấu (<code>{ mode, squadFishIds: [3], stageId? | opponentId? | bossId? }</code>, <code>Idempotency-Key</code>) → server tính xong và trả về <code>match + replayEvents + rewards</code>.</td></tr><tr><td><code>GET</code></td><td><code>/battles/matches</code></td><td>Lịch sử đấu của người chơi.</td></tr><tr><td><code>GET</code></td><td><code>/battles/matches/:matchId/replay</code></td><td>Tải đầy đủ snapshot &amp; event log để phát lại trận đấu 2.5D.</td></tr></tbody></table></div>
+<h4 id="7-multiplayer-marketplace-multiplayermodule-marketplacemodule">7. Multiplayer &amp; Marketplace (<code>MultiplayerModule</code>, <code>MarketplaceModule</code>)</h4>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Endpoint</th><th>Mô tả &amp; Payload chính</th></tr></thead><tbody><tr><td><code>GET</code></td><td><code>/friends</code></td><td>Danh sách bạn bè &amp; lời mời kết bạn.</td></tr><tr><td><code>POST</code></td><td><code>/friends/request</code> · <code>/friends/:id/respond</code></td><td>Gửi / chấp nhận / từ chối kết bạn.</td></tr><tr><td><code>GET</code></td><td><code>/friends/:friendId/aquariums/:aquariumId</code></td><td>Thăm hồ 2.5D thực tế của bạn bè (read-only snapshot sau catchUp).</td></tr><tr><td><code>POST</code></td><td><code>/friends/:friendId/gift-food</code></td><td>Tặng thức ăn cho hồ của bạn (giới hạn ngày, thưởng Điểm Sinh Thái).</td></tr><tr><td><code>GET</code></td><td><code>/rankings</code></td><td>Bảng xếp hạng (<code>?type=PVP_ELO | ECOLOGY | EXHIBITION | BREEDER&amp;season=current</code>).</td></tr><tr><td><code>GET</code></td><td><code>/marketplace/listings</code></td><td>Tìm kiếm &amp; lọc Chợ cá (<code>speciesId, rarity, personality, minGen, geneFilters, type=FIXED|AUCTION, sort</code>).</td></tr><tr><td><code>POST</code></td><td><code>/marketplace/listings</code></td><td>Đăng bán cố định hoặc mở đấu giá (<code>{ fishId | itemId, listingType, price, durationHours }</code>, <code>Idempotency-Key</code>).</td></tr><tr><td><code>POST</code></td><td><code>/marketplace/listings/:id/buy</code></td><td>Mua ngay nguyên tử (<code>Idempotency-Key</code>).</td></tr><tr><td><code>POST</code></td><td><code>/marketplace/listings/:id/bid</code></td><td>Đặt giá đấu giá (<code>{ bidAmount }</code>, có ký quỹ &amp; anti-sniping, <code>Idempotency-Key</code>).</td></tr><tr><td><code>DELETE</code></td><td><code>/marketplace/listings/:id</code></td><td>Hủy niêm yết (chỉ được hủy nếu chưa bán / đấu giá chưa có lượt trả giá).</td></tr><tr><td><code>GET</code> / <code>POST</code></td><td><code>/marketplace/buy-orders</code></td><td>Xem / Tạo lệnh Đặt mua ký quỹ / Khớp bán vào lệnh đặt mua.</td></tr><tr><td><code>POST</code></td><td><code>/trades</code> · <code>/trades/:id/offer</code> · <code>/trades/:id/confirm</code></td><td>Quy trình Trao đổi trực tiếp 2 bước xác nhận giữa 2 người chơi.</td></tr></tbody></table></div>
+<h4 id="8-economy-quest-event-admin-economymodule-questmodule-eventmodule-adminmodule">8. Economy, Quest, Event &amp; Admin (<code>EconomyModule</code>, <code>QuestModule</code>, <code>EventModule</code>, <code>AdminModule</code>)</h4>
+<div class="table-wrap"><table><thead><tr><th>Method</th><th>Endpoint</th><th>Mô tả &amp; Payload chính</th></tr></thead><tbody><tr><td><code>GET</code></td><td><code>/economy/transactions</code></td><td>Lịch sử biến động 5 loại tiền tệ của bản thân.</td></tr><tr><td><code>GET</code></td><td><code>/quests</code> · <code>POST /quests/:id/claim</code></td><td>Xem tiến độ nhiệm vụ &amp; nhận thưởng.</td></tr><tr><td><code>GET</code></td><td><code>/events/active</code></td><td>Danh sách sự kiện đang diễn ra.</td></tr><tr><td><code>GET</code></td><td><code>/admin/economy/dashboard</code></td><td><em>(Role: ADMIN)</em> Trả về toàn bộ <strong>9 nhóm KPI kinh tế</strong> theo khoảng thời gian.</td></tr><tr><td><code>GET</code></td><td><code>/admin/audit/trades</code> · <code>GET /admin/audit/fish/:fishId</code></td><td><em>(Role: ADMIN)</em> Truy vết toàn bộ lịch sử chuyển chủ &amp; dòng tiền chống gian lận.</td></tr></tbody></table></div>
+<h3 id="3-3-hop-dong-websocket-ws-socket-io">3.3. Hợp đồng WebSocket (<code>/ws</code> – Socket.IO)</h3>
+<ul><li><strong>Client → Server:</strong><ul class="nested-list"><li><code>aquarium:subscribe</code> <code>{ aquariumId }</code> — Theo dõi đồng bộ thời gian thực hồ của mình hoặc hồ đang thăm.</li><li><code>trade:join</code> <code>{ tradeSessionId }</code> — Theo dõi phòng giao dịch trực tiếp 2 người.</li><li><code>auction:watch</code> <code>{ listingId }</code> — Theo dõi biến động giá đấu giá theo thời gian thực.</li></ul></li><li><strong>Server → Client:</strong><ul class="nested-list"><li><code>aquarium:state_updated</code> — Đẩy trạng thái nước/cá sau khi bạn bè tặng thức ăn hoặc lịch tự động chạy.</li><li><code>fish:trait_unlocked</code> — Thông báo ngay khi cá khai mở Tính cách ẩn hoặc chuyển khí chất đáng chú ý.</li><li><code>auction:bid_placed</code> — Cập nhật giá cao nhất &amp; gia hạn thời gian anti-sniping.</li><li><code>trade:session_updated</code> — Cập nhật vật phẩm đề nghị / trạng thái xác nhận của đối tác.</li><li><code>social:friend_visited</code> / <code>social:gift_received</code> / <code>battle:challenge_received</code> — Thông báo toast trong game.</li></ul></li></ul>
+<hr>
+<div id="phan-7" class="part-anchor"></div>
+<h2 id="phan-7-ui-ux-blueprint-2-5d-design-system" class="major-section">PHẦN 7. UI/UX BLUEPRINT 2.5D &amp; DESIGN SYSTEM</h2>
+<h3 id="1-dinh-huong-my-thuat-2-5d-thuan-viet-thuy-mac-gom-viet-hien-dai">1. ĐỊNH HƯỚNG MỸ THUẬT 2.5D THUẦN VIỆT ("THỦY MẶC GỐM VIỆT HIỆN ĐẠI")</h3>
+<h4 id="1-1-tuyen-ngon-tham-my-chong-giao-dien-game-trung-quoc-dai-tra">1.1. Tuyên ngôn thẩm mỹ (Chống giao diện game Trung Quốc đại trà)</h4>
+<ul><li><strong>KHÔNG làm:</strong> Nút bấm bóng loáng đỏ-vàng chói gắt, khung rồng phượng nặng nề, huy hiệu VIP nhấp nháy, hàng chục icon nạp tiền/chấm đỏ che kín màn hình hồ cá.</li><li><strong>LÀM:</strong> Kết hợp <strong>ánh sáng mặt nước trong trẻo tự nhiên</strong>, <strong>men ngọc gốm Chu Đậu / Bát Tràng</strong>, <strong>nét gỗ trầm sơn mài ấm áp</strong> và <strong>họa tiết sóng nước – lá sen tối giản hiện đại</strong>.</li><li><strong>Chiều sâu 2.5D (5 lớp Parallax chuẩn):</strong><ol class="nested-list"><li><strong>Lớp 0 – Hậu cảnh sâu (<code>z = 0</code>):</strong> Ánh sáng xuyên mặt nước, bóng đá ngầm, cây thủy sinh mờ nhẹ (blur/tint theo độ sâu).</li><li><strong>Lớp 1 – Trung cảnh sinh thái (<code>z = 1</code>):</strong> Lũa tràm, đá tai mèo, chum gốm Việt, bụi rong đuôi chó &amp; lá sen uốn lượn nhẹ theo dòng chảy lọc.</li><li><strong>Lớp 2 – Không gian bơi đa tầng (<code>z = 2</code>):</strong> Cá bơi có <strong>depth-sorting theo trục Z ảo (<code>depthFactor 0.78 -&gt; 1.08</code>)</strong> — cá bơi ra xa nhỏ hơn nhẹ và ngả sắc xanh nước nhẹ, cá bơi gần kính rõ nét sắc sảo, bóng đổ mềm xuống nền cát đáy!</li><li><strong>Lớp 3 – Hiệu ứng mặt nước &amp; hạt (<code>z = 3</code>):</strong> Tia nắng xuyên (<em>god rays</em>), lưới ánh sáng đáy (<em>water caustics</em>), bong bóng khí từ máy lọc, hạt thức ăn chìm/nổi, gợn sóng khi chạm tay.</li><li><strong>Lớp 4 – Lớp HUD Kính Mờ (<code>z = 4</code>):</strong> Giao diện React gọn nhẹ ở rìa màn hình, hỗ trợ <strong>Chế độ Ngắm Cá (Zen Mode)</strong> ẩn 100% HUD chỉ bằng 1 chạm.</li></ol></li></ul>
+<hr>
+<h3 id="2-design-system-tokens">2. DESIGN SYSTEM TOKENS</h3>
+<h4 id="2-1-bang-mau-tu-nhien-natural-vietnamese-aquatic-palette">2.1. Bảng màu tự nhiên (Natural Vietnamese Aquatic Palette)</h4>
+<div class="table-wrap"><table><thead><tr><th>Token</th><th>Mã màu</th><th>Vai trò sử dụng</th></tr></thead><tbody><tr><td><code>--bg-deep-water</code></td><td><code>#091C24</code></td><td>Nền sâu giao diện tối, thanh điều hướng kính mờ</td></tr><tr><td><code>--bg-pond-slate</code></td><td><code>#102B36</code></td><td>Nền thẻ (Card), Panel, Modal nền sâu</td></tr><tr><td><code>--surface-ceramic</code></td><td><code>#F4EFE6</code></td><td>Nền giấy gốm sáng (dùng cho Bách khoa cá, Phả hệ, chi tiết sạch sẽ)</td></tr><tr><td><code>--brand-jade</code></td><td><code>#2FA493</code></td><td>Màu chủ đạo (Men ngọc thủy sinh), nút hành động chính, thanh nước sạch</td></tr><tr><td><code>--brand-lotus-coral</code></td><td><code>#D96B52</code></td><td>Điểm nhấn ấm (Đỏ son gốm / Hoa sen), cảnh báo mềm, nút chiến đấu</td></tr><tr><td><code>--accent-amber</code></td><td><code>#D9A441</code></td><td>Vàng ánh nắng / Vàng tiền tệ (dịu mắt, không chói neon)</td></tr><tr><td><code>--status-healthy</code></td><td><code>#43B581</code></td><td>Sức khỏe tốt, quan hệ Thân thiện, môi trường đạt chuẩn</td></tr><tr><td><code>--status-warn</code></td><td><code>#E3A03B</code></td><td>Đói, nước cần vệ sinh, quan hệ Cạnh tranh</td></tr><tr><td><code>--status-danger</code></td><td><code>#D64550</code></td><td>Xung đột không hòa hợp, cận huyết cao $F \ge 0.25$, lỗi hệ thống</td></tr><tr><td><code>--rarity-n / r / sr / ssr / ur</code></td><td><code>#8FA6AE</code> / <code>#4E9F74</code> / <code>#4C8FD6</code> / <code>#A76BDF</code> / <code>#E0A33A</code></td><td>Nhận diện 5 bậc hiếm hài hòa, dễ phân biệt cả với người mù màu (kèm ký hiệu chữ &amp; số sao)</td></tr></tbody></table></div>
+<h4 id="2-2-typography-he-thong-component-bat-buoc">2.2. Typography &amp; Hệ thống Component bắt buộc</h4>
+<ul><li><strong>Font chữ hỗ trợ 100% dấu tiếng Việt sắc nét:</strong><ul class="nested-list"><li>Tiêu đề bản sắc: <code>Be Vietnam Pro</code> (SemiBold/Bold) hoặc <code>Playfair Display</code> (cho tên loài &amp; danh hiệu nghệ nhân).</li><li>Giao diện &amp; số liệu: <code>Be Vietnam Pro</code> / <code>Inter</code> + <code>tabular-nums</code> (đảm bảo đồng hồ đếm ngược, Vàng, HP/ATK không bị rung giật khi thay đổi).</li></ul></li><li><strong>Quy chuẩn trạng thái bắt buộc cho mọi màn hình:</strong><ul class="nested-list"><li><strong>Animation &amp; Micro-interaction:</strong> Hover nâng nhẹ thẻ (<code>translateY(-2px)</code>), nút phản hồi gợn sóng nhẹ, chuyển tab mượt 180–240ms.</li><li><strong>Tooltip giàu thông tin:</strong> Di chuột (PC) hoặc chạm giữ/icon <code>?</code> (Mobile) xem ngay tác động chi tiết của từng Tính cách, Gen, Hệ số $F$, Kỹ năng.</li><li><strong>Custom Modal &amp; Confirm Dialog:</strong> <strong>Cấm tuyệt đối <code>window.alert()</code>, <code>window.confirm()</code>, <code>window.prompt()</code></strong>. Toàn bộ xác nhận (Phóng sinh, Đăng bán chợ, Mua ngay, Lai tạo, Đăng xuất) dùng <code>&lt;AppModal&gt;</code> tùy biến có giải thích hậu quả rõ ràng.</li><li><strong>Loading / Error / Empty States:</strong> Skeleton loading khớp bố cục; Error Banner có nút <em>Thử lại</em>; Empty State có minh họa nhẹ và nút kêu gọi hành động (ví dụ: <em>"Hồ đang trống — Thả cá từ Kho cá ngay"</em>).</li><li><strong>Toast &amp; Notification Center:</strong> Thông báo trượt gọn góc trên phải (tính cách ẩn mở khóa, bạn bè tặng thức ăn, đấu giá bị vượt giá).</li></ul></li></ul>
+<hr>
+<h3 id="3-kien-truc-dieu-huong-blueprint-12-man-hinh">3. KIẾN TRÚC ĐIỀU HƯỚNG &amp; BLUEPRINT 12 MÀN HÌNH</h3>
+<h4 id="3-1-so-do-dieu-huong-responsive-web-pc-mobile">3.1. Sơ đồ điều hướng Responsive (Web PC &amp; Mobile)</h4>
+<ul><li><strong>Web PC (<code>&gt;= 1024px</code>):</strong> Thanh điều hướng dọc gọn bên trái (Icon + Nhãn) + Thanh tài nguyên mỏng trên cùng (5 loại tiền tệ + Thông báo + Cài đặt). Hồ 2.5D chiếm <code>&gt; 80%</code> diện tích màn hình chính.</li><li><strong>Mobile (<code>&lt; 1024px</code>):</strong> Thanh Dock 5 mục chính cố định dưới đáy (<code>Hồ Cá</code>, <code>Kho Cá</code>, <code>Lai Tạo</code>, <code>Chiến Đấu</code>, <code>Chợ</code>) + Ngăn kéo mở rộng (<code>Gacha</code>, <code>Bạn Bè</code>, <code>Xếp Hạng</code>, <code>Hồ Sơ</code>, <code>Cài Đặt</code>). Hỗ trợ thao tác chạm 1 tay (vùng chạm tối thiểu <code>44x44px</code>).</li></ul>
+<div class="diagram-box"><div class="mermaid">flowchart TB
+    Home["1. Home / Hồ Cá 2.5D (Trung tâm)"]
+    Home --&gt; Col["2. Kho Cá &amp; Bách Khoa"]
+    Home --&gt; Feed["4. Chăm Sóc &amp; Dinh Dưỡng"]
+    Home --&gt; Breed["5. Trại Lai Tạo 8 Gen"]
+    Home --&gt; Gacha["6. Gacha &amp; Đổi Mảnh"]
+    Home --&gt; Battle["7. Đấu Trường Auto Battle"]
+    Home --&gt; Market["8. Chợ Thủy Tộc"]
+    Home --&gt; Social["10. Bạn Bè &amp; Thăm Hồ"]
+    Home --&gt; Rank["11. Bảng Xếp Hạng"]
+    Home --&gt; Profile["9. Hồ Sơ Nghệ Nhân"]
+    Home --&gt; Settings["12. Cài Đặt Hệ Thống"]
+    Col --&gt; Detail["3. Chi Tiết Cá Thể (Tính cách, Gen, Phả hệ)"]
+    Home -.-&gt;|"Chạm trực tiếp vào cá"| Detail
+    Social -.-&gt;|"Thăm hồ 2.5D bạn bè"| Home</div></div>
+<h4 id="3-2-dac-ta-12-man-hinh-chuan">3.2. Đặc tả 12 Màn hình chuẩn</h4>
+<div class="table-wrap"><table><thead><tr><th>#</th><th>Màn hình</th><th>Bố cục &amp; Thành phần cốt lõi</th><th>Tương tác trọng điểm</th></tr></thead><tbody><tr><td><strong>1</strong></td><td><strong>Home / Aquarium</strong></td><td>Toàn cảnh Phaser 3 2.5D; góc trên trái: tên hồ, dung tích, <strong>Chỉ số Sinh thái</strong>, <strong>Chất lượng nước</strong>, <strong>Độ sạch</strong>, <strong>Nhiệt độ</strong>; góc dưới: thanh thao tác nhanh (<em>Cho ăn, Vệ sinh, Bố trí hồ, Chế độ Ngắm Cá</em>).</td><td>Chạm trực tiếp vào cá đang bơi để vuốt ve/mở thẻ nhanh; thả thức ăn tại vị trí con trỏ; hiển thị bong bóng cảm xúc tính cách &amp; cảnh báo nếu có cặp cá xung đột.</td></tr><tr><td><strong>2</strong></td><td><strong>Fish Collection</strong></td><td>2 tab: <em>Kho Cá Của Tôi</em> (lưới thẻ cá có preview màu/vây, nhãn loài, Rarity, Tính cách, trạng thái khóa) &amp; <em>Bách Khoa Cá Việt</em> (tiến độ sưu tầm 10 loài + 30 biến thể + thông tin sinh học).</td><td>Bộ lọc đa chiều (Loài, Độ hiếm, Tính cách, Trạng thái khóa, Giới tính), sắp xếp theo Cấp/Lực chiến/Điểm triển lãm/Thế hệ.</td></tr><tr><td><strong>3</strong></td><td><strong>Fish Detail</strong></td><td>Cột trái: khung 2.5D xoay/ngắm cá riêng biệt + đổi biệt danh + nút Phóng sinh; Cột phải 4 tab: <em>Tổng quan &amp; Bond</em>, <em>Tính cách &amp; Khí chất</em>, <em>Bộ 8 Gen</em>, <em>Phả hệ &amp; Nhật ký</em>.</td><td>Biểu đồ la bàn khí chất 2 trục <code>(Năng lượng × Xã hội)</code> có hiển thị vùng giới hạn trôi; hiển thị tiến độ mở <strong>Tính cách ẩn</strong>; cây phả hệ tương tác nhấp xem tổ tiên.</td></tr><tr><td><strong>4</strong></td><td><strong>Feeding &amp; Care</strong></td><td>3 khu vực: <em>Kho 5 nhóm Thức ăn</em> (ghi rõ ưu/nhược &amp; độ hợp loài), <em>Bảo trì Sinh thái</em> (thay nước, sưởi/mát, bộ lọc, cây thủy sinh, trang trí), <em>Lịch cho ăn tự động</em>.</td><td>Cấu hình Auto-Feed theo khung giờ để yên tâm offline; xem trước dự báo độ sạch &amp; sinh thái trước khi thả thêm cá hoặc cây.</td></tr><tr><td><strong>5</strong></td><td><strong>Breeding</strong></td><td>2 khe chọn Cá Bố &amp; Cá Mẹ + bảng trung tâm <em>Phân tích Di truyền &amp; Cận huyết</em> + danh sách <em>Ổ Ấp đang chạy</em> + <em>Lịch sử Lai tạo</em>.</td><td>Thanh đồng hồ trực quan hệ số cận huyết $F$ (Xanh an toàn / Vàng line-breeding / Đỏ bị chặn); biểu đồ xác suất màu, vây, tính cách đời con.</td></tr><tr><td><strong>6</strong></td><td><strong>Gacha</strong></td><td>Banner nghệ thuật thủy mặc; nút Quay x1 / x10; thanh tiến trình <strong>Pity SR (10) &amp; SSR/UR (60/80/160)</strong> hiển thị minh bạch ngay mặt tiền; nút <em>Bảng Tỷ Lệ</em>, <em>Lịch Sử Quay</em>, <em>Đổi Mảnh Cá</em>.</td><td>Hiệu ứng mở gacha kiểu vòng sóng nước &amp; ánh sen 2.5D (có nút Bỏ qua nhanh); xem đầy đủ log quay lưu trên server.</td></tr><tr><td><strong>7</strong></td><td><strong>Battle</strong></td><td>5 thẻ chế độ (<em>PvE Sông Nước, PvP, Ranked, Boss, Tournament</em>); giao diện xếp đội hình 3 cá (hiện gợi ý cộng hưởng tính cách); <strong>Đấu trường Phaser 3 2.5D</strong> phát Replay 60 FPS kèm log chiến đấu, tốc độ 1x/2x, thanh tua lại.</td><td>Xem lại lịch sử đấu &amp; Replay bất kỳ trận cũ nào; màn hình tổng kết rõ sát thương/hồi máu/khống chế từng cá + điểm thưởng.</td></tr><tr><td><strong>8</strong></td><td><strong>Marketplace</strong></td><td>4 tab: <em>Chợ Giá Cố Định</em>, <em>Đấu Giá Trực Tiếp</em>, <em>Lệnh Đặt Mua</em>, <em>Trao Đổi Cá</em> + nút <em>Đăng Bán Của Tôi</em> &amp; <em>Lịch Sử Giao Dịch</em>.</td><td>Lọc sâu theo Gen, Tính cách, Thế hệ, Độ hiếm; đồng hồ đếm ngược đấu giá realtime qua WebSocket; phòng Trade 2 bên có khóa &amp; xác nhận 2 bước chống đổi giá.</td></tr><tr><td><strong>9</strong></td><td><strong>Profile</strong></td><td>Thẻ danh thiếp Nghệ nhân (Avatar, Danh hiệu, Cấp độ, Điểm Danh Vọng, Điểm Sinh Thái), Hồ trưng bày chính, thống kê dòng cá do mình lai tạo, nhật ký thành tựu.</td><td>Sao chép mã ID để kết bạn; thay đổi danh hiệu và hồ trưng bày công khai.</td></tr><tr><td><strong>10</strong></td><td><strong>Friends</strong></td><td>Tìm bạn theo tên/ID, danh sách bạn bè kèm trạng thái hồ, lời mời kết bạn; nút <em>Thăm Hồ</em>, <em>Tặng Thức Ăn</em> (đếm giới hạn ngày), <em>Thách Đấu</em>.</td><td>Vào thẳng cảnh Phaser 3 hồ cá của bạn bè, xem cá bạn đang bơi và thả quà thức ăn trực tiếp xuống hồ bạn!</td></tr><tr><td><strong>11</strong></td><td><strong>Ranking</strong></td><td>4 bảng xếp hạng: <em>Đấu Trường Ranked</em>, <em>Hồ Sinh Thái Đẹp Nhất</em>, <em>Triển Lãm Cá Quý</em>, <em>Nghệ Nhân Lai Tạo</em>; hiển thị vị trí cá nhân &amp; phần thưởng mùa.</td><td>Nhấp vào người chơi trên BXH để xem hồ sơ công khai &amp; thăm hồ mẫu.</td></tr><tr><td><strong>12</strong></td><td><strong>Settings</strong></td><td>Đồ họa 2.5D (<em>Thấp / Trung bình / Cao</em> – điều khiển shader caustic &amp; mật độ bong bóng), Âm lượng Nhạc nền / Nước / SFX, Thông báo, Đổi mật khẩu &amp; quản lý phiên đăng nhập.</td><td>Áp dụng tức thì cấu hình đồ họa lên Phaser 3 mà không cần tải lại trang.</td></tr></tbody></table></div>
+<hr>
+<hr>
+<div id="phan-8" class="part-anchor"></div>
+<h2 id="phan-8-danh-sach-asset-can-san-xuat" class="major-section">PHẦN 8. DANH SÁCH ASSET CẦN SẢN XUẤT</h2>
+<h3 id="4-1-chien-luoc-san-xuat-asset-2-5d-dam-bao-10-loai-khac-biet-hoan-toan-hinh-thai">4.1. Chiến lược sản xuất Asset 2.5D (Đảm bảo 10 loài khác biệt hoàn toàn hình thái)</h3>
+<p>Mỗi loài có <strong>1 bộ giải phẫu 7–9 bộ phận tách rời (Anatomy Rig)</strong> đặt trên trục xương 2.5D (Spine/Procedural Multi-part Mesh trong Phaser 3):</p>
+<ul><li><code>head</code> (đầu, miệng, mắt, nắp mang, râu nếu có), <code>body_main</code> (thân), <code>dorsal_fin</code> (vây lưng), <code>pectoral_fin</code> (vây ngực — lớp trước tạo chiều sâu 2.5D), <code>pelvic_fin</code> (vây bụng), <code>anal_fin</code> (vây hậu môn), <code>caudal_fin</code> (đuôi), <code>pattern_mask</code> (mặt nạ hoa văn để shader phối 30+ biến thể sắc nét).</li><li><strong>Lộ trình chất lượng hình ảnh:</strong><ul class="nested-list"><li><strong>M1–M2 (Playable High-Craft Pipeline):</strong> Xây dựng bộ SVG/PNG vẽ chi tiết từng bộ phận theo đúng hình thái giải phẫu riêng của từng loài + animation xương/sóng sin 2.5D mượt mà (đập vây, uốn thân, phồng mang, vẫy râu, đớp mồi, nghỉ đáy, nghiêng mình tương tác).</li><li><strong>Nâng cấp thương mại (Art Upgrade):</strong> Thay trực tiếp texture atlas bằng bộ vẽ tay Digital Painting / Spine 2D xuất JSON mà <strong>không cần sửa kiến trúc code <code>FishRig25D</code></strong>.</li></ul></li></ul>
+<h3 id="4-2-bang-ke-asset-chi-tiet">4.2. Bảng kê Asset chi tiết</h3>
+<div class="table-wrap"><table><thead><tr><th>Nhóm Asset</th><th>Số lượng M1</th><th>Số lượng M2</th><th>Số lượng M3</th><th>Chi tiết sản xuất &amp; Đặc tả kỹ thuật</th></tr></thead><tbody><tr><td><strong>1. Cá 2.5D – Khung giải phẫu riêng theo loài</strong></td><td>3 loài (<code>Lia Thia</code>, <code>Cá Vàng</code>, <code>Cá Trê</code>)</td><td>Đủ <strong>10 loài</strong> thuần Việt</td><td>10 loài + <strong>3 Boss Thủy Quái</strong></td><td>Mỗi loài gồm 7–9 layer giải phẫu khác biệt hoàn toàn (không clone đổi màu). Đạt 512×512px/atlas, hỗ trợ mipmap &amp; WebGL texture packing.</td></tr><tr><td><strong>2. Bộ Animation cho mỗi loài</strong></td><td>5 trạng thái × 3 loài</td><td>6 trạng thái × 10 loài</td><td>+ Animation kỹ năng &amp; trúng đòn</td><td>Bắt buộc: <code>swim</code> (bơi thường/nhanh), <code>eat</code> (đớp mồi), <code>rest</code> (nghỉ tầng đáy/cây), <code>interact</code> (phản ứng chạm/phồng mang/lắc thân), <code>idle</code>, <code>skill_cast</code>, <code>hit/ko</code>.</td></tr><tr><td><strong>3. Biến thể Màu sắc &amp; Hình thái (Gen)</strong></td><td>6 biến thể cơ bản</td><td><strong>30+ biến thể</strong> (3+ mỗi loài)</td><td>30+ biến thể + hiệu ứng ánh kim/vảy rồng</td><td>Pattern Mask trắng-đen + bảng Palette Gen + bộ phận vây thay thế (<code>FinGene</code>: Halfmoon, Crowntail, Butterfly, Dumbo, Swordtail...).</td></tr><tr><td><strong>4. Môi trường Hồ 2.5D Parallax</strong></td><td>1 chủ đề (<em>Hồ Kính Gốm Việt</em>)</td><td>+2 chủ đề (<em>Ao Sen Làng Quê</em>, <em>Suối Đá Rừng Tràm</em>)</td><td>+1 chủ đề (<em>Hồ Trưng Bày Thủy Cung</em>)</td><td>Mỗi chủ đề gồm 4 lớp: Background gradient, Midground rocks/wood, Substrate cát/sỏi đáy, Water surface + Caustic shader texture.</td></tr><tr><td><strong>5. Cây thủy sinh &amp; Trang trí thuần Việt</strong></td><td>4 cây + 3 trang trí</td><td>10 cây + 10 trang trí</td><td>+5 trang trí phần thưởng Ranked</td><td>Rong đuôi chó, Thủy cúc, Rêu Java, Sen mini, Súng nhỏ, Bèo nhật, Lũa tràm, Đá tai mèo, Chum gốm Chu Đậu, Cầu tre, Hang đất nung.</td></tr><tr><td><strong>6. Thức ăn &amp; Hạt tương tác</strong></td><td>5 nhóm thức ăn (1 sprite/hạt mỗi nhóm)</td><td>15 loại thức ăn đầy đủ</td><td>Giữ nguyên + hộp quà bạn bè</td><td>Hạt nổi (Cơ bản), Trùn/tép chìm chậm (Giàu đạm), Viên đỏ/xanh (Sắc tố), Viên lá bàng (Phục hồi), Mồi ánh kim (Đặc biệt) + bong bóng khí, gợn nước.</td></tr><tr><td><strong>7. Đấu trường &amp; Hiệu ứng Kỹ năng (VFX)</strong></td><td>—</td><td>—</td><td><strong>5 Đấu trường PvE/PvP</strong> + <strong>10 bộ VFX kỹ năng riêng</strong></td><td>Bối cảnh Sông Nước Việt Nam (Ao Làng, Kênh Miền Tây, Sông Hồng, Hồ Ba Bể, Vịnh Hạ Long); hiệu ứng nước xoáy, gai lưng, sương bùn, sóng cầu vồng, cột nước Long Môn, chuỗi bong bóng ngọc, bão râu...</td></tr><tr><td><strong>8. Icon UI &amp; Biểu cảm Tính cách</strong></td><td>12 icon Tính cách + 5 tiền tệ + icon HUD</td><td>+8 icon Tính cách ẩn + 8 icon Gen + huy hiệu Rarity</td><td>+5 khung Ranked + icon Chợ/Đấu giá</td><td>Bộ icon vector SVG thống nhất nét mảnh hiện đại; bộ bong bóng suy nghĩ nhỏ hiện trên đầu cá trong hồ (<em>Vui, Đói, Tò mò, Cảnh giác, Giận, Ngại ngùng</em>).</td></tr><tr><td><strong>9. Âm thanh &amp; Soundscape</strong></td><td>Nhạc nền thư giãn + tiếng nước lọc + 5 SFX chăm sóc</td><td>+SFX Gacha + SFX Lai tạo/Nở cá con</td><td>+Nhạc nền Battle + 10 SFX kỹ năng + SFX Chợ</td><td>Định dạng <code>.ogg</code> / <code>.mp3</code> nén nhẹ (<code>&lt; 2 MB</code> tổng gói khởi đầu), lazy-load theo màn hình.</td></tr></tbody></table></div>
+<hr>
+<div id="phan-9" class="part-anchor"></div>
+<h2 id="phan-9-ke-hoach-trien-khai-mvp-3-milestone" class="major-section">PHẦN 9. KẾ HOẠCH TRIỂN KHAI MVP (3 MILESTONE)</h2>
+<h3 id="1-lo-trinh-phat-trien-3-milestone-theo-phan-14-15">1. LỘ TRÌNH PHÁT TRIỂN 3 MILESTONE (THEO PHẦN 14 &amp; 15)</h3>
+<div class="diagram-box"><div class="mermaid">flowchart LR
+    P0["Phase 0: Duyệt Kiến Trúc &amp; Thiết Lập Postgres/Redis"] --&gt; M1["Milestone 1: Aquarium Prototype (3 loài, Hồ 2.5D, Chăm sóc, Tính cách cơ bản)"]
+    M1 --&gt; G1{"Gate M1: Kiểm thử + Báo cáo + Ảnh thực tế"}
+    G1 --&gt; M2["Milestone 2: Collection &amp; Breeding (10 loài, 30 biến thể, Gacha, 8 Gen, Tính cách đầy đủ)"]
+    M2 --&gt; G2{"Gate M2: Kiểm thử + Báo cáo + Ảnh thực tế"}
+    G2 --&gt; M3["Milestone 3: Battle &amp; Multiplayer (Auto Battle 3v3, PvE/PvP/Rank, Chợ, Nhiệm vụ, Admin)"]
+    M3 --&gt; G3{"Gate M3: Kiểm thử tải/bảo mật + Báo cáo + Ảnh thực tế"}
+    G3 --&gt; Post["Giai đoạn Thương mại: Bang hội, Đấu giá nâng cao, Giải liên server, Sự kiện lớn"]</div></div>
+<hr>
+<h3 id="2-chi-tiet-pham-vi-tieu-chi-nghiem-thu-tung-milestone">2. CHI TIẾT PHẠM VI &amp; TIÊU CHÍ NGHIỆM THU TỪNG MILESTONE</h3>
+<h4 id="milestone-1-aquarium-prototype-nen-tang-that-choi-duoc-dep-ngay-tu-dau">MILESTONE 1 – AQUARIUM PROTOTYPE (Nền tảng thật, chơi được &amp; đẹp ngay từ đầu)</h4>
+<p><strong>Mục tiêu:</strong> Chứng minh trải nghiệm ngắm cá 2.5D thuần Việt sống động, cá có hành vi tính cách quan sát được, hệ thống chăm sóc &amp; mô phỏng offline chạy thật 100% trên NestJS + PostgreSQL + Redis.</p>
+<ul><li><strong>Hạ tầng &amp; Core:</strong><ul class="nested-list"><li>Khởi tạo Monorepo (<code>apps/api</code>, <code>apps/web</code>, <code>packages/shared-types</code>, <code>packages/game-core</code>, <code>packages/game-data</code>, <code>infra/docker-compose.yml</code>).</li><li>Triển khai PostgreSQL schema đầy đủ các bảng cốt lõi + Prisma migrations + Seed data chuẩn.</li><li>Xây dựng Design System ("Thủy Mặc Gốm Việt Hiện Đại") — tuyệt đối không dùng <code>alert/confirm</code> trình duyệt.</li></ul></li><li><strong>Tính năng hoàn chỉnh bắt buộc:</strong><ol class="nested-list"><li><strong>Đăng ký / Đăng nhập thật</strong> (<code>AuthModule</code>: Argon2id + JWT + Refresh Rotation) + Tự động tạo Hồ khởi đầu 40L và 3 cá tân thủ.</li><li><strong>Hồ cá 2.5D (Phaser 3):</strong> Parallax đa lớp, ánh sáng caustic, bong bóng lọc, cây thủy sinh, trang trí cơ bản, Chế độ Ngắm Cá (Zen Mode) và tương thích PC + Mobile responsive.</li><li><strong>3 loài cá khác biệt giải phẫu hoàn toàn:</strong> <em>Cá Lia Thia</em>, <em>Cá Vàng</em>, <em>Cá Trê</em> (với đầy đủ 4+ animation: bơi, ăn, nghỉ ngơi, tương tác — không clone đổi màu).</li><li><strong>Hệ thống Cho ăn &amp; Chăm sóc:</strong> 5 nhóm thức ăn có tác động khác biệt thật lên đói/sức khỏe/nước/màu, vệ sinh thay nước, điều chỉnh nhiệt độ, <strong>Lịch cho ăn tự động</strong>, <strong>Offline Catch-up Simulation</strong> phía server.</li><li><strong>Tính cách cơ bản (12 tính cách nạp từ DB):</strong> Khác biệt trực tiếp trong AI bơi (cá <em>Nhút nhát</em> trốn gần cây, <em>Tò mò</em> tiến lại con trỏ, <em>Hung hăng</em> tranh mồi, <em>Hiếu động</em> bơi nhanh) + bong bóng biểu cảm + phản ứng khác nhau khi cho ăn &amp; tương tác.</li><li><strong>Trạng thái cá &amp; Lưu dữ liệu bền vững:</strong> Màn hình <code>Home/Aquarium</code>, <code>Fish Collection</code> (cơ bản), <code>Fish Detail</code> (chỉ số, lịch sử), <code>Feeding &amp; Care</code>, <code>Settings</code> — tải lại trang hoặc đăng nhập máy khác vẫn giữ nguyên 100% dữ liệu từ PostgreSQL.</li></ol></li><li><strong>Kiểm thử nghiệm thu M1:</strong><ul class="nested-list"><li>Unit tests cho <code>packages/game-core</code> (offline simulation catch-up, water ecology, food absorption, personality modifiers).</li><li>Integration/E2E tests cho Auth, Aquarium sync, Feed, Clean, Persistence sau reload.</li><li>Xác minh trực quan trên trình duyệt (Desktop + Mobile viewport) + chụp ảnh màn hình thực tế.</li></ul></li></ul>
+<hr>
+<h4 id="milestone-2-collection-personality-depth-breeding-chieu-sau-sinh-hoc-suu-tam">MILESTONE 2 – COLLECTION, PERSONALITY DEPTH &amp; BREEDING (Chiều sâu sinh học &amp; Sưu tầm)</h4>
+<p><strong>Mục tiêu:</strong> Hoàn thiện trọn vẹn hệ sinh thái 10 loài cá Việt, chiều sâu Tính cách 4 lớp, Gacha minh bạch có bảo hiểm và Lai tạo 8 gen đa thế hệ.</p>
+<ul><li><strong>Tính năng hoàn chỉnh bắt buộc:</strong><ol class="nested-list"><li><strong>Đủ 10 loài cá thuần Việt (Data-Driven Config)</strong> và <strong>tối thiểu 30 biến thể ngoại hình</strong> (màu sắc + hoa văn + hình thái vây render bằng multi-layer shader/parts).</li><li><strong>Bách Khoa Cá Việt &amp; Kho Cá hoàn chỉnh:</strong> Lọc đa chiều theo loài, độ hiếm, tính cách, thế hệ, trạng thái khóa; Phóng sinh sinh thái đổi Điểm Sinh Thái.</li><li><strong>Hệ thống Tính cách đầy đủ 4 lớp:</strong> Tính cách chính + Tính cách phụ + <strong>Khí chất động có giới hạn &amp; Lịch sử thay đổi</strong> (<code>personality_history</code>) + <strong>Tính cách ẩn</strong> (xuất hiện ở cả cá N/R và khai phá qua gameplay) + <strong>Quan hệ giữa cá trong hồ</strong> (<em>Thân thiện / Cạnh tranh / Không hòa hợp</em> có phản hồi trực quan khi có xung đột!).</li><li><strong>Hệ thống Di truyền 8 Gen &amp; Lai tạo 9 bước:</strong> <code>ColorGene</code>, <code>PatternGene</code>, <code>FinGene</code>, <code>SizeGene</code>, <code>VitalGene</code>, <code>CombatGene</code>, <code>SkillGene</code>, <code>PersonalityGene</code> (trội/lặn/đột biến); kiểm tra huyết thống 5 đời bằng <strong>Hệ số cận huyết Wright's $F$</strong>; khóa bố mẹ; ấp nở cá con <code>FRY -&gt; JUVENILE -&gt; ADULT</code>; cây <strong>Phả hệ đa thế hệ</strong> trực quan.</li><li><strong>Gacha minh bạch có bảo hiểm:</strong> 4 nhóm banner, CSPRNG phía server, Soft Pity (60) + Hard Pity (80/160) + SR Pity (10), công khai tỷ lệ, lịch sử quay đầy đủ, <strong>Cửa hàng Mảnh Cá đổi thưởng</strong>.</li></ol></li><li><strong>Kiểm thử nghiệm thu M2:</strong><ul class="nested-list"><li>Unit &amp; Property-based tests cho bộ di truyền 8 gen, tính Wright's $F$ (xác minh chặn $F \ge 0.25$ và phạt nhẹ cận huyết xa), mô phỏng Monte Carlo 100.000 lượt quay Gacha xác minh đúng tỷ lệ công khai &amp; Pity.</li><li>E2E tests chống lai tạo 2 lần đồng thời cùng 1 con cá (Concurrency Lock test).</li><li>Xác minh trực quan 10 loài khác biệt giải phẫu + cây phả hệ + màn hình Gacha/Breeding + chụp ảnh thực tế.</li></ul></li></ul>
+<hr>
+<h4 id="milestone-3-auto-battle-multiplayer-marketplace-admin-thuong-mai-hoa-hoan-chinh">MILESTONE 3 – AUTO BATTLE, MULTIPLAYER, MARKETPLACE &amp; ADMIN (Thương mại hóa hoàn chỉnh)</h4>
+<p><strong>Mục tiêu:</strong> Hoàn thiện vòng lặp cạnh tranh, tương tác cộng đồng, nền kinh tế giao dịch tự do chống gian lận và bộ công cụ vận hành thương mại.</p>
+<ul><li><strong>Tính năng hoàn chỉnh bắt buộc:</strong><ol class="nested-list"><li><strong>Auto Battle 3v3 Deterministic (Server-Authoritative):</strong> Đủ 6 chỉ số (<code>HP/ATK/DEF/SPD/CRIT/RES</code>), kỹ năng Chủ động/Bị động riêng cho cả 10 loài, hành vi AI theo 12 tính cách, nhịp độ chuẩn 60–120 giây (Sudden Escalation từ giây 75), <strong>không chết vĩnh viễn khi thua</strong>.</li><li><strong>Đủ chế độ chiến đấu &amp; Replay 2.5D:</strong> PvE Sông Nước Việt Nam, PvP (đội hình thủ + thách đấu), Ranked ELO theo mùa, Boss Thủy Quái, khung Tournament cuối tuần; lưu log &amp; xem lại Replay 1x/2x trên Phaser 3.</li><li><strong>Multiplayer &amp; Xã hội thật (WebSocket + DB):</strong> Tìm bạn, kết bạn, <strong>Thăm hồ 2.5D thực tế của bạn bè</strong>, tặng thức ăn hằng ngày, thách đấu giao hữu, 4 Bảng xếp hạng (<code>Ranking</code>) cập nhật qua Redis Sorted Sets, Hồ sơ nghệ nhân (<code>Profile</code>).</li><li><strong>Chợ Thủy Tộc (Marketplace) &amp; Giao dịch nguyên tử:</strong> Đăng bán giá cố định, Đặt mua ký quỹ, Đấu giá chống sniping (realtime WebSocket), Trao đổi trực tiếp 2 bước xác nhận, giao dịch vật phẩm; lịch sử giao dịch &amp; sổ cái kiểm toán bất biến.</li><li><strong>Nhiệm vụ &amp; Sự kiện:</strong> Nhiệm vụ Tân thủ / Ngày / Tuần / Thành tựu (<code>QuestModule</code>) tự động bắt sự kiện; khung Sự kiện (<code>EventModule</code>).</li><li><strong>Economy Admin Dashboard:</strong> Báo cáo trực quan đầy đủ <strong>9 chỉ số kinh tế bắt buộc</strong> (tổng cung Vàng/Ngọc, Faucet/Sink, giá cá trung bình, nguồn cung cá hiếm, khối lượng giao dịch, winrate theo loài, tỷ lệ dùng &amp; thắng theo 12 tính cách) + màn hình kiểm toán giao dịch.</li><li><strong>Đóng gói Triển khai:</strong> Docker Compose production + Nginx HTTPS config + script backup PostgreSQL tự động.</li></ol></li><li><strong>Kiểm thử nghiệm thu M3:</strong><ul class="nested-list"><li><strong>Concurrency &amp; Anti-Duplication Security Tests:</strong> Bắn đồng thời 20 request mua cùng 1 con cá, bán + lai tạo song song, rút tiền âm ví, giả mạo payload thắng trận → xác minh 100% bị chặn, tổng cung Vàng &amp; quyền sở hữu cá bảo toàn tuyệt đối!</li><li><strong>Battle Balance Verification:</strong> Chạy 1.000 trận mô phỏng giữa các đội hình khác nhau xác minh thời lượng trung bình nằm trong 60–120 giây và không có loài/tính cách nào winrate lệch bất thường.</li><li>E2E tests toàn bộ 12 màn hình + chụp ảnh thực tế + kiểm thử Docker build.</li></ul></li></ul>
+<hr>
+<h4 id="giai-doan-hau-mvp-post-mvp-commercial-expansion">GIAI ĐOẠN HẬU MVP (POST-MVP COMMERCIAL EXPANSION)</h4>
+<p>Các tính năng đã thiết kế sẵn schema/hook nhưng chủ động xếp sang giai đoạn sau theo Phần 14:</p>
+<ul><li>Hệ thống Bang hội Thủy Tộc (<code>guilds</code> – hồ chung bang hội, nhiệm vụ bang).</li><li>Đấu giá nâng cao (đấu giá kín, đấu giá lô nhiều cá, lịch sử biểu đồ giá nến).</li><li>Giải đấu liên server (Cross-server Championship &amp; chế độ khán giả trực tiếp).</li><li>Sự kiện quy mô lớn theo mùa lễ hội (Tết Nguyên Đán, Trung Thu, Lễ hội Cá Chép Hóa Rồng).</li></ul>
+<hr>
+<h3 id="3-quy-trinh-bao-cao-bat-buoc-sau-moi-milestone-theo-phan-15">3. QUY TRÌNH BÁO CÁO BẮT BUỘC SAU MỖI MILESTONE (THEO PHẦN 15)</h3>
+<p>Kết thúc mỗi Milestone (M1, M2, M3), dự án chỉ được coi là hoàn tất khi xuất đầy đủ báo cáo lưu tại <code>docs/milestone-reports/milestone-X-report.md</code> gồm đúng 7 mục:</p>
+<ol><li><strong>Danh sách tính năng hoàn thành</strong> (đối chiếu 1-1 với cam kết Milestone).</li><li><strong>Danh sách tính năng chưa hoàn thành / giới hạn đã biết</strong> (ghi rõ trạng thái &amp; lý do, không che giấu hay giả lập).</li><li><strong>Danh sách lỗi đã phát hiện &amp; trạng thái xử lý</strong> (Bug log).</li><li><strong>Kết quả kiểm thử tự động &amp; thủ công</strong> (Unit, Integration, Concurrency, E2E — kèm lệnh chạy và kết quả thật).</li><li><strong>Ảnh chụp giao diện thực tế</strong> (Desktop + Mobile responsive chụp trực tiếp từ ứng dụng đang chạy với dữ liệu DB thật).</li><li><strong>Hướng dẫn chạy dự án cập nhật</strong> (từ cài đặt môi trường, migrate, seed đến khởi chạy).</li><li><strong>Cập nhật tài liệu kỹ thuật</strong> (đồng bộ ERD, API Spec, GDD nếu có bất kỳ điều chỉnh nhỏ nào trong quá trình triển khai).</li></ol>
+<hr>
+<div id="phan-10" class="part-anchor"></div>
+<h2 id="phan-10-rui-ro-ky-thuat-phuong-an-xu-ly" class="major-section">PHẦN 10. RỦI RO KỸ THUẬT &amp; PHƯƠNG ÁN XỬ LÝ</h2>
+<div class="table-wrap"><table><thead><tr><th>Mã</th><th>Rủi ro</th><th>Mức tác động</th><th>Xác suất</th><th>Nguyên nhân gốc</th><th>Phương án phòng ngừa &amp; Xử lý (Mitigation)</th></tr></thead><tbody><tr><td><strong>R-01</strong></td><td><strong>Thiếu PostgreSQL/Redis tại máy dev cục bộ</strong></td><td>Cao</td><td><strong>Chắc chắn (Hiện hữu)</strong></td><td>Máy hiện chỉ có Node 22 &amp; Git, chưa có Docker/Postgres/Redis.</td><td>Chốt trước M1: Cài Docker Desktop + <code>docker-compose.yml</code> chuẩn (Postgres 16 + Redis 7), hoặc cung cấp connection string PostgreSQL/Redis thật. Thiết lập <code>env.example</code> và script kiểm tra kết nối DB trước khi khởi động API.</td></tr><tr><td><strong>R-02</strong></td><td><strong>Nhân bản cá / Nhân bản Vàng khi giao dịch hoặc race condition</strong></td><td><strong>Nghiêm trọng</strong></td><td>Trung bình</td><td>Người chơi gửi đồng thời 2 request (bán chợ + lai tạo, hoặc mua cùng 1 listing, hoặc 2 request rút tiền).</td><td>1) Mọi <code>fish_instances</code> có <code>lock_state</code> + <code>version</code> (Optimistic Lock).<br>2) Mọi giao dịch kinh tế &amp; chuyển quyền sở hữu chạy trong <code>Prisma.$transaction</code> kèm <code>SELECT ... FOR UPDATE</code> sắp xếp cố định theo UUID (tránh deadlock).<br>3) Bắt buộc <code>Idempotency-Key</code> header lưu trên Redis/DB.<br>4) Mọi biến động số dư ghi vào <code>currency_transactions</code> theo nguyên tắc sổ cái bất biến (<em>append-only ledger</em>).</td></tr><tr><td><strong>R-03</strong></td><td><strong>Lệch đồng bộ giữa mô phỏng Offline và hành động Realtime</strong></td><td>Cao</td><td>Trung bình</td><td>Client hiển thị chỉ số cũ trong lúc nước đã bẩn hoặc cá đã đến giờ tự động ăn, gây lỗi thao tác hoặc lách giới hạn.</td><td>Server luôn chạy <code>SimulationService.catchUpAquarium(aquariumId)</code> trước mọi mutation (cho ăn, chăm sóc, vào trận, bán cá). Client nhận snapshot mới nhất + timestamp đồng bộ định kỳ qua WebSocket.</td></tr><tr><td><strong>R-04</strong></td><td><strong>Nghẽn cổ chai sản xuất Art 2.5D cho 10 loài &amp; 30 biến thể</strong></td><td>Cao</td><td>Cao</td><td>Vẽ tay frame-by-frame cho 10 loài + 6 trạng thái animation vượt thời gian MVP.</td><td>Giai đoạn M1–M2 dùng kiến trúc <strong>Layered SVG/PNG Vector-Painted Parts + Procedural Spine/Wave Deformation trên Phaser 3</strong> (mỗi loài có bộ phận hình thái giải phẫu riêng vẽ sắc nét, có bóng đổ &amp; ánh sáng 2.5D), đồng thời chuẩn hóa format atlas để đội 2.5D Artist thay thế/nâng cấp Spine 2D thương mại mà không đụng code.</td></tr><tr><td><strong>R-05</strong></td><td><strong>Hiệu năng WebGL/FPS giảm trên Mobile tầm trung</strong></td><td>Cao</td><td>Trung bình</td><td>Quá nhiều cá + particle bong bóng + shader nước caustic + DOM overlay React render lại liên tục.</td><td>1) Tách hoàn toàn vòng lặp 60 FPS của Phaser khỏi React state (chỉ bắn sự kiện UI ở tần suất thấp qua EventBus).<br>2) Giới hạn mật độ hiển thị hợp lý theo dung tích hồ.<br>3) Tạo 3 mức đồ họa (Thấp/Trung bình/Cao) tự động tắt/giảm shader nước và particle trên thiết bị yếu.<br>4) Texture Atlas packing để giảm Draw Calls (<code>&lt; 30 draw calls/frame</code>).</td></tr><tr><td><strong>R-06</strong></td><td><strong>Lạm phát tiền tệ &amp; sụp đổ giá Chợ cá (Economy Collapse)</strong></td><td>Cao</td><td>Cao</td><td>Người chơi lai tạo vô hạn và bán cá tràn ngập chợ, hoặc Vàng chỉ có nguồn sinh mà thiếu nguồn tiêu.</td><td>1) Giới hạn số lần sinh sản (<em>fertility_charges</em>) và thời gian hồi phục (<em>breeding_cooldown</em>) theo loài.<br>2) Hệ thống <strong>Cận huyết (Wright's $F$)</strong> ngăn nhân giống vô tội vạ.<br>3) Thuế sàn 5–8% + phí đăng bán + tiêu hao thức ăn cao cấp/bảo trì lọc/nâng cấp hồ.<br>4) Cơ chế "Phóng sinh sinh thái" (đổi cá dư thừa lấy Điểm Sinh Thái &amp; Mảnh Gen — vừa tạo sink nguồn cung cá, vừa mang ý nghĩa văn hóa Việt).</td></tr><tr><td><strong>R-07</strong></td><td><strong>Hệ thống Tính cách bị "vô hình" hoặc quá rối cho người chơi mới</strong></td><td>Trung bình</td><td>Trung bình</td><td>12 tính cách + phụ + khí chất + ẩn có thể khiến người mới bị ngợp hoặc không nhận ra sự khác biệt.</td><td>1) Trong hồ 2.5D: có <strong>biểu cảm bong bóng suy nghĩ (thought icon)</strong> và chuyển động trực quan (cá Nhút nhát nấp sau cây thủy sinh; cá Hung hăng đuổi cá khác; cá Tò mò bơi lại sát con trỏ/ngón tay).<br>2) Hiển thị rõ phần trăm tác động thực tế trên UI chi tiết cá và nhật ký trận đấu.<br>3) Tiến trình mở khóa nhận thức theo chiều sâu: M1 giới thiệu tính cách chính, M2 mở khóa khí chất động &amp; tính cách ẩn.</td></tr><tr><td><strong>R-08</strong></td><td><strong>Gacha bị coi là Pay-to-Win hoặc bất minh bạch</strong></td><td>Cao</td><td>Trung bình</td><td>Người chơi nghi ngờ tỷ lệ quay bị can thiệp hoặc cá UR áp đảo hoàn toàn.</td><td>1) Công khai bảng xác suất &amp; lịch sử quay đầy đủ.<br>2) Sử dụng CSPRNG phía server + ghi log seed/audit.<br>3) Giới hạn trần chênh lệch chỉ số nền giữa N và UR ở mức hợp lý (UR chỉ vượt ~25–30% base stat so với N cùng cấp, nhưng N/R có thể vượt qua nhờ gen hoàn hảo, tính cách ẩn, độ gắn kết Bond và khắc chế đội hình).</td></tr><tr><td><strong>R-09</strong></td><td><strong>Gian lận Auto Battle / Giả mạo kết quả phía Client</strong></td><td>Cao</td><td>Trung bình</td><td>Client chỉnh sửa memory hoặc gửi payload thắng trận giả.</td><td>Client <strong>không bao giờ</strong> gửi kết quả thắng/thua. Client chỉ gửi yêu cầu "Bắt đầu trận đấu với đội hình <code>[fish1, fish2, fish3]</code>". Server xác thực quyền sở hữu + trạng thái khóa, tự chạy mô phỏng trận đấu, lưu DB và trả về Replay Script để client phát hình.</td></tr><tr><td><strong>R-10</strong></td><td><strong>Phình phả hệ &amp; Truy vấn đệ quy chậm (Pedigree Explosion)</strong></td><td>Trung bình</td><td>Thấp</td><td>Khi cá đạt đời F20+, truy vấn cây tổ tiên sâu nhiều cấp có thể làm chậm bước kiểm tra cận huyết.</td><td>Tính hệ số cận huyết Wright's $F$ trên <strong>5 thế hệ gần nhất</strong> (đủ chính xác về mặt di truyền học vì đóng góp từ đời thứ 6 trở đi $&lt; 0.001$), lưu cache tổ tiên 5 đời dạng mảng UUID tối ưu + chỉ mục GIN hoặc bảng <code>fish_ancestry_closure</code> có độ sâu tối đa 5.</td></tr></tbody></table></div>
+<hr>
+<hr>
+<div id="phu-luc" class="part-anchor"></div>
+<h2 id="phu-luc-cac-diem-can-chot-truoc-khi-khoi-dong-milestone-1" class="major-section">PHỤ LỤC: CÁC ĐIỂM CẦN CHỐT TRƯỚC KHI KHỞI ĐỘNG MILESTONE 1</h2>
+<ol><li><strong>Hạ tầng PostgreSQL 16 &amp; Redis 7 cục bộ:</strong> Máy hiện có <code>Node v22.16.0</code>, <code>npm 10.9.2</code>, <code>Git 2.54</code>, chưa cài Docker/PostgreSQL/Redis. Chọn:<ul class="nested-list"><li><strong>Phương án A (Khuyến nghị):</strong> Cài Docker Desktop và khởi chạy <code>infra/docker-compose.yml</code> (PostgreSQL 16 + Redis 7).</li><li><strong>Phương án B:</strong> Cài PostgreSQL 16 Windows trực tiếp hoặc cung cấp <code>DATABASE_URL</code> &amp; <code>REDIS_URL</code> từ cloud dev.</li></ul></li><li><strong>Chốt 3 loài khởi đầu Milestone 1:</strong> <em>Cá Lia Thia</em> (tầng mặt–giữa), <em>Cá Vàng</em> (tầng giữa), <em>Cá Trê</em> (tầng đáy, 4 đôi râu dài).</li><li><strong>Chốt quy tắc cận huyết:</strong> Chặn cứng lai cận huyết trực hệ ($F \ge 0.25$); cho phép lai dòng xa ($0.0625 \le F &lt; 0.25$) với đánh đổi thể lực <code>VitalGene</code> (-8% đến -15%).</li><li><strong>Chốt pipeline Art 2.5D MVP:</strong> Hệ thống <em>Layered 2.5D Anatomy Rig</em> (SVG/PNG giải phẫu riêng cho 10 loài) chạy mượt 60 FPS trên Phaser 3 và hỗ trợ thay thế trực tiếp bằng Spine 2D thương mại mà không sửa code.</li></ol>
+    </main>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+  <script>
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: true,
+        theme: 'base',
+        securityLevel: 'loose',
+        themeVariables: {
+          primaryColor: '#E5F4F1',
+          primaryBorderColor: '#1F8A7B',
+          primaryTextColor: '#122830',
+          lineColor: '#2B5F6B',
+          secondaryColor: '#FBF5EA',
+          tertiaryColor: '#F3ECE1'
+        }
+      });
+    }
+    if (window.renderMathInElement) {
+      renderMathInElement(document.body, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '$', right: '$', display: false }
+        ],
+        throwOnError: false
+      });
+    }
+  </script>
+</body>
+</html>

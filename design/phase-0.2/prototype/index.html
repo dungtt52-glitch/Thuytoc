@@ -1,0 +1,2290 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>THỦY TỘC — Prototype Tương Tác 2.5D (Phase 0.2 · PC & Mobile)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Playfair+Display:wght@700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="../tokens.css" />
+  <style>
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      background: #041015;
+      color: var(--text-on-dark-primary);
+    }
+
+    /* ---------- QA / REVIEW HARNESS BAR (Top, collapsible) ---------- */
+    .review-bar {
+      height: 46px;
+      background: #061319;
+      border-bottom: 1px solid rgba(115, 206, 192, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      gap: 10px;
+      font-size: 12px;
+      z-index: 60;
+      position: relative;
+    }
+    body.hide-chrome .review-bar { display: none; }
+    .rb-group { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; overflow-x: auto; }
+    .rb-title {
+      font-weight: 700;
+      color: #8be8d9;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .rb-pill {
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(115, 206, 192, 0.22);
+      background: rgba(255,255,255,0.05);
+      color: var(--text-on-dark-secondary);
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 140ms var(--ease-water), color 140ms;
+    }
+    .rb-pill:hover { background: rgba(43, 155, 138, 0.22); color: #fff; }
+    .rb-pill.active { background: var(--brand-jade); border-color: var(--brand-jade); color: #fff; }
+    .rb-pill.warn.active { background: var(--brand-coral); border-color: var(--brand-coral); }
+    .rb-note {
+      font-size: 11px;
+      color: var(--text-on-dark-muted);
+      white-space: nowrap;
+    }
+
+    /* ---------- STAGE WRAPPER (Centers Mobile/Tablet frames or fills Desktop) ---------- */
+    .stage-host {
+      height: calc(100vh - 46px);
+      width: 100vw;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 35%, #0e2c38 0%, #041015 75%);
+      overflow: hidden;
+      position: relative;
+    }
+    body.hide-chrome .stage-host { height: 100vh; }
+
+    /* Game Viewport Container */
+    #game-viewport {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #071b24;
+      transition: width 260ms var(--ease-water), height 260ms var(--ease-water), border-radius 260ms;
+      user-select: none;
+    }
+    #game-viewport.mode-mobile {
+      width: 390px;
+      height: min(844px, calc(100% - 24px));
+      border-radius: 34px;
+      border: 5px solid #16333e;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(130, 223, 208, 0.2);
+    }
+    #game-viewport.mode-mobile-sm {
+      width: 360px;
+      height: min(640px, calc(100% - 24px));
+      border-radius: 28px;
+      border: 5px solid #16333e;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72);
+    }
+    #game-viewport.mode-tablet {
+      width: min(820px, calc(100% - 24px));
+      height: min(1024px, calc(100% - 24px));
+      border-radius: 26px;
+      border: 5px solid #16333e;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72);
+    }
+
+    /* Layer 0: 2.5D Canvas */
+    #aquarium-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: pointer;
+    }
+    #game-viewport.feed-cursor #aquarium-canvas {
+      cursor: crosshair;
+    }
+
+    /* Low VFX mode removes expensive backdrop-filter */
+    .low-vfx .glass {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      background: var(--surface-glass-solid) !important;
+    }
+    .glass {
+      background: var(--surface-glass-dark);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-jade-subtle);
+      box-shadow: var(--shadow-hud);
+    }
+
+    /* Zen Mode Fade */
+    .hud-layer {
+      transition: opacity 280ms var(--ease-water), transform 280ms var(--ease-water);
+    }
+    #game-viewport.zen-active .hud-layer {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.99);
+    }
+    .zen-exit-btn {
+      position: absolute;
+      right: 20px;
+      bottom: 20px;
+      z-index: 45;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 16px;
+      border-radius: var(--r-pill);
+      color: var(--text-on-dark-primary);
+      font-family: inherit;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    #game-viewport.zen-active .zen-exit-btn { display: inline-flex; }
+
+    /* ---------- LAYER 1: NAVIGATION (PC Left Slim Rail vs Mobile Bottom Dock) ---------- */
+    .pc-rail {
+      position: absolute;
+      left: 18px;
+      top: 18px;
+      bottom: 18px;
+      width: 64px;
+      border-radius: 18px;
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 12px 8px;
+      gap: 8px;
+      transition: width 220ms var(--ease-water);
+    }
+    .pc-rail.expanded {
+      width: 200px;
+      align-items: stretch;
+      padding: 12px 10px;
+    }
+    .rail-brand {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 6px 4px 12px;
+      margin-bottom: 4px;
+      border-bottom: 1px solid rgba(115, 206, 192, 0.16);
+      cursor: pointer;
+    }
+    .pc-rail.expanded .rail-brand { justify-content: flex-start; padding-left: 6px; }
+    .brand-seal {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--brand-jade), #145b52);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      border: 1px solid rgba(140, 231, 216, 0.4);
+    }
+    .brand-label {
+      display: none;
+      line-height: 1.2;
+    }
+    .pc-rail.expanded .brand-label { display: block; }
+    .brand-label strong { font-family: var(--font-display); font-size: 15px; display: block; }
+    .brand-label span { font-size: 10px; color: #82dfd0; letter-spacing: .06em; text-transform: uppercase; }
+
+    .rail-btn {
+      height: 44px;
+      width: 100%;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-on-dark-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 11px;
+      padding: 0 10px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      position: relative;
+      transition: background 140ms, color 140ms;
+    }
+    .pc-rail.expanded .rail-btn { justify-content: flex-start; }
+    .rail-btn span.lbl { display: none; white-space: nowrap; }
+    .pc-rail.expanded .rail-btn span.lbl { display: inline; }
+    .rail-btn:hover { background: rgba(43, 155, 138, 0.18); color: #fff; }
+    .rail-btn.active {
+      background: rgba(43, 155, 138, 0.28);
+      border-color: rgba(130, 223, 208, 0.35);
+      color: #fff;
+    }
+    .rail-btn.active::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 10px;
+      bottom: 10px;
+      width: 3px;
+      border-radius: 0 4px 4px 0;
+      background: #7ef0bb;
+    }
+    .rail-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    .rail-footer { margin-top: auto; display: flex; flex-direction: column; gap: 6px; width: 100%; }
+
+    /* Mobile Bottom Dock */
+    .mobile-dock {
+      display: none;
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 12px;
+      height: 60px;
+      border-radius: 18px;
+      z-index: 25;
+      grid-template-columns: repeat(4, 1fr);
+      padding: 5px;
+      gap: 4px;
+    }
+    .dock-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-on-dark-secondary);
+      border-radius: 13px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 44px;
+    }
+    .dock-btn svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+    .dock-btn.active { background: rgba(43, 155, 138, 0.3); color: #fff; }
+
+    /* ---------- LAYER 2: AMBIENT STATUS PILLS (Top, minimal) ---------- */
+    .top-hud {
+      position: absolute;
+      top: 18px;
+      left: 98px;
+      right: 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      z-index: 22;
+      gap: 12px;
+    }
+    .top-hud > * { pointer-events: auto; }
+
+    .ambient-pill {
+      height: 42px;
+      border-radius: var(--r-pill);
+      padding: 0 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--text-on-dark-primary);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 180ms, background 180ms;
+    }
+    .ambient-pill:hover { border-color: var(--border-jade-strong); }
+    .eco-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 9px;
+      border-radius: var(--r-pill);
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .eco-badge.ok { background: var(--status-ok-bg); color: #7ef0bb; }
+    .eco-badge.warn {
+      background: var(--status-warn-bg);
+      color: #ffd07c;
+      animation: softPulse 2.4s ease-in-out infinite;
+    }
+    @keyframes softPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(226, 162, 59, 0.35); }
+      50% { box-shadow: 0 0 0 6px rgba(226, 162, 59, 0); }
+    }
+
+    .wallet-pill {
+      height: 42px;
+      border-radius: var(--r-pill);
+      padding: 0 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .wallet-item { display: inline-flex; align-items: center; gap: 6px; }
+
+    /* Ecology Popover (Hidden until clicked!) */
+    .eco-popover {
+      position: absolute;
+      top: 68px;
+      left: 98px;
+      width: 300px;
+      border-radius: 16px;
+      padding: 15px 16px;
+      z-index: 32;
+      display: none;
+    }
+    .eco-popover.open { display: block; animation: fadeSlide 180ms var(--ease-water); }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .metric-row { margin-bottom: 10px; }
+    .metric-head { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; color: var(--text-on-dark-secondary); }
+    .metric-head strong { color: #fff; }
+    .bar-track { height: 6px; background: rgba(255,255,255,0.1); border-radius: 99px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 99px; transition: width 260ms var(--ease-water), background 260ms; }
+
+    /* ---------- LAYER 3: QUICK ACTION CLUSTER ---------- */
+    .quick-dock {
+      position: absolute;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      border-radius: var(--r-pill);
+      padding: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      z-index: 22;
+    }
+    .qa-btn {
+      height: 42px;
+      padding: 0 15px;
+      border-radius: var(--r-pill);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-on-dark-primary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      transition: background 140ms, transform 140ms;
+      white-space: nowrap;
+    }
+    .qa-btn:hover { background: rgba(255,255,255,0.1); }
+    .qa-btn.primary { background: var(--brand-jade); color: #fff; }
+    .qa-btn.primary:hover { background: var(--brand-jade-hover); }
+    .qa-btn.active { background: rgba(43, 155, 138, 0.34); border-color: rgba(130, 223, 208, 0.5); }
+    .qa-btn svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .kbd-hint {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(0,0,0,0.28);
+      color: rgba(255,255,255,0.78);
+    }
+
+    /* Feed mode banner */
+    .feed-banner {
+      position: absolute;
+      top: 70px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 23;
+      padding: 7px 16px;
+      border-radius: var(--r-pill);
+      background: rgba(27, 114, 102, 0.92);
+      border: 1px solid rgba(145, 240, 225, 0.55);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #fff;
+      display: none;
+      align-items: center;
+      gap: 10px;
+      box-shadow: var(--shadow-hud);
+    }
+    .feed-banner.open { display: inline-flex; }
+
+    /* ---------- LAYER 4: CONTEXTUAL DRAWER (PC) / BOTTOM SHEET (MOBILE) ---------- */
+    .context-panel {
+      position: absolute;
+      top: 74px;
+      right: 20px;
+      bottom: 20px;
+      width: 372px;
+      border-radius: 20px;
+      z-index: 30;
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .context-panel.open {
+      display: flex;
+      animation: slideRightIn 220ms var(--ease-water);
+    }
+    @keyframes slideRightIn {
+      from { opacity: 0; transform: translateX(18px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    .sheet-drag-bar {
+      display: none;
+      width: 40px;
+      height: 4px;
+      border-radius: 99px;
+      background: rgba(255,255,255,0.3);
+      margin: 8px auto 2px;
+      flex-shrink: 0;
+    }
+    .panel-head {
+      padding: 14px 16px 12px;
+      border-bottom: 1px solid rgba(115, 206, 192, 0.16);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .panel-head h3 { margin: 0; font-size: 15.5px; font-weight: 700; }
+    .panel-head .sub { font-size: 11.5px; color: var(--text-on-dark-secondary); }
+    .icon-close {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.06);
+      color: var(--text-on-dark-secondary);
+      cursor: pointer;
+      display: grid;
+      place-items: center;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+    .icon-close:hover { background: rgba(255,255,255,0.14); color: #fff; }
+    .panel-body {
+      padding: 14px 16px 18px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Buttons inside prototype */
+    .p-btn {
+      height: 42px;
+      padding: 0 14px;
+      border-radius: 11px;
+      border: 1px solid transparent;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: background 140ms, transform 120ms;
+    }
+    .p-btn:active { transform: scale(0.98); }
+    .p-btn-jade { background: var(--brand-jade); color: #fff; }
+    .p-btn-jade:hover { background: var(--brand-jade-hover); }
+    .p-btn-glass { background: rgba(255,255,255,0.08); color: #eaf7f5; border-color: var(--border-jade-subtle); }
+    .p-btn-glass:hover { background: rgba(255,255,255,0.14); }
+    .p-btn-coral { background: var(--brand-coral); color: #fff; }
+    .p-btn-danger { background: var(--status-danger-bg); color: #ff9ba0; border-color: rgba(217,79,87,0.4); }
+
+    /* Food Cards inside Feeding Drawer */
+    .food-item {
+      border-radius: 13px;
+      padding: 11px 12px;
+      border: 1px solid rgba(115, 206, 192, 0.16);
+      background: rgba(255,255,255,0.04);
+      cursor: pointer;
+      transition: border-color 140ms, background 140ms;
+    }
+    .food-item:hover { background: rgba(43, 155, 138, 0.12); }
+    .food-item.selected {
+      border-color: var(--brand-jade);
+      background: rgba(43, 155, 138, 0.22);
+      box-shadow: inset 0 0 0 1px rgba(126, 240, 187, 0.28);
+    }
+    .food-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .food-name { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 7px; }
+    .food-qty { font-size: 11.5px; font-weight: 700; color: #8be8d9; background: rgba(43,155,138,0.22); padding: 2px 8px; border-radius: 99px; }
+    .food-pro { font-size: 11.5px; color: #9be8c2; }
+    .food-con { font-size: 11px; color: #f4be86; margin-top: 2px; }
+
+    /* Segmented tabs inside drawer */
+    .p-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      background: rgba(5, 17, 23, 0.65);
+      padding: 4px;
+      border-radius: 12px;
+      border: 1px solid rgba(115, 206, 192, 0.15);
+      flex-shrink: 0;
+    }
+    .p-tab {
+      border: none;
+      background: transparent;
+      color: var(--text-on-dark-secondary);
+      padding: 7px 6px;
+      border-radius: 9px;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .p-tab.active { background: var(--brand-jade); color: #fff; }
+
+    /* ---------- FULL FISH DETAIL CERAMIC MODAL ---------- */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(4, 14, 20, 0.68);
+      backdrop-filter: blur(6px);
+      z-index: 40;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .ceramic-modal {
+      width: min(860px, 100%);
+      max-height: min(620px, 92%);
+      background: var(--surface-ceramic);
+      color: var(--text-on-light-primary);
+      border-radius: 22px;
+      border: 1px solid var(--border-ceramic);
+      box-shadow: var(--shadow-modal);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .cm-head {
+      background: linear-gradient(135deg, #0b242f, #14444a);
+      color: #fff;
+      padding: 16px 22px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .cm-head h3 { font-family: var(--font-display); margin: 0; font-size: 20px; }
+    .cm-grid {
+      display: grid;
+      grid-template-columns: 300px 1fr;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+    .cm-left {
+      background: linear-gradient(180deg, #0e323f 0%, #09202a 100%);
+      color: var(--text-on-dark-primary);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .cm-right {
+      padding: 18px 22px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .c-tabs {
+      display: flex;
+      gap: 14px;
+      border-bottom: 1px solid var(--border-ceramic);
+      padding-bottom: 8px;
+    }
+    .c-tab {
+      border: none;
+      background: none;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-on-light-secondary);
+      cursor: pointer;
+      padding: 4px 2px;
+      position: relative;
+    }
+    .c-tab.active { color: var(--brand-jade); }
+    .c-tab.active::after {
+      content: '';
+      position: absolute;
+      left: 0; right: 0; bottom: -9px;
+      height: 2.5px;
+      background: var(--brand-jade);
+      border-radius: 2px;
+    }
+    .c-card {
+      background: var(--surface-ceramic-card);
+      border: 1px solid var(--border-ceramic);
+      border-radius: 14px;
+      padding: 13px 15px;
+    }
+    .gene-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .gene-chip {
+      background: #f9f6ef;
+      border: 1px solid #e1d7c5;
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 12px;
+    }
+
+    /* Compass SVG */
+    .compass-wrap { display: flex; align-items: center; gap: 16px; }
+
+    /* ---------- SETTINGS & CUSTOM CONFIRM MODAL ---------- */
+    .settings-modal {
+      width: min(520px, 100%);
+      max-height: 90%;
+      border-radius: 20px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(115,206,192,0.14);
+      gap: 12px;
+    }
+    .switch {
+      width: 44px;
+      height: 24px;
+      border-radius: 99px;
+      background: rgba(255,255,255,0.18);
+      border: none;
+      position: relative;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .switch::after {
+      content: '';
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 160ms var(--ease-water);
+    }
+    .switch.on { background: var(--brand-jade); }
+    .switch.on::after { transform: translateX(20px); }
+
+    /* ---------- SIMULATED STATES (Loading / Empty / Error / Trait Banner) ---------- */
+    .state-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 35;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      pointer-events: none;
+    }
+    .state-overlay.open { display: flex; }
+    .state-card {
+      pointer-events: auto;
+      max-width: 390px;
+      width: 100%;
+      border-radius: 18px;
+      padding: 22px;
+      text-align: center;
+    }
+    .error-banner-top {
+      position: absolute;
+      top: 70px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 38;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 16px;
+      border-radius: 14px;
+      background: rgba(70, 20, 25, 0.94);
+      border: 1px solid rgba(217, 79, 87, 0.65);
+      color: #ffdce0;
+      font-size: 12.5px;
+      box-shadow: var(--shadow-hud);
+      max-width: 90%;
+    }
+    .error-banner-top.open { display: flex; }
+
+    .unlock-ribbon {
+      position: absolute;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 42;
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 11px 20px;
+      border-radius: var(--r-pill);
+      background: linear-gradient(135deg, rgba(16, 62, 58, 0.96), rgba(32, 82, 68, 0.96));
+      border: 1px solid rgba(223, 162, 54, 0.65);
+      box-shadow: 0 12px 34px rgba(0,0,0,0.45);
+      color: #fff;
+      font-size: 13px;
+    }
+    .unlock-ribbon.open { display: flex; animation: fadeSlide 260ms var(--ease-water); }
+
+    /* Toast container */
+    .toast-stack {
+      position: absolute;
+      top: 70px;
+      right: 20px;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 310px;
+      pointer-events: none;
+    }
+    .toast-item {
+      pointer-events: auto;
+      background: rgba(9, 28, 36, 0.94);
+      border: 1px solid rgba(115, 206, 192, 0.35);
+      border-left: 4px solid var(--status-ok);
+      border-radius: 12px;
+      padding: 10px 13px;
+      font-size: 12.5px;
+      box-shadow: var(--shadow-hud);
+      animation: fadeSlide 180ms var(--ease-water);
+    }
+
+    /* Mobile Zen Floating Pill */
+    .mobile-zen-fab {
+      display: none;
+      position: absolute;
+      right: 14px;
+      bottom: 82px;
+      z-index: 23;
+      height: 40px;
+      padding: 0 13px;
+      border-radius: var(--r-pill);
+      color: #eaf7f5;
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    /* ---------- RESPONSIVE MOBILE & TABLET ADAPTATIONS INSIDE #game-viewport ---------- */
+    #game-viewport.is-mobile .pc-rail,
+    #game-viewport.is-mobile .quick-dock,
+    #game-viewport.is-mobile .kbd-hint { display: none !important; }
+    #game-viewport.is-mobile .mobile-dock { display: grid; }
+    #game-viewport.is-mobile .mobile-zen-fab { display: inline-flex; }
+
+    #game-viewport.is-mobile .top-hud {
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      gap: 8px;
+    }
+    #game-viewport.is-mobile .ambient-pill {
+      height: 38px;
+      padding: 0 10px;
+      font-size: 12px;
+      gap: 6px;
+    }
+    #game-viewport.is-mobile .wallet-pill {
+      height: 38px;
+      padding: 0 10px;
+      font-size: 12px;
+      gap: 8px;
+    }
+    #game-viewport.is-mobile .eco-popover {
+      top: 58px;
+      left: 12px;
+      right: 12px;
+      width: auto;
+    }
+    #game-viewport.is-mobile .context-panel {
+      top: auto;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      height: 48%;
+      border-radius: var(--r-sheet);
+      animation: slideUpIn 220ms var(--ease-water);
+    }
+    #game-viewport.is-mobile .context-panel.sheet-compact {
+      height: 36%;
+    }
+    #game-viewport.is-mobile .context-panel.sheet-tall {
+      height: 76%;
+    }
+    #game-viewport.is-mobile .sheet-drag-bar { display: block; }
+    @keyframes slideUpIn {
+      from { opacity: 0; transform: translateY(30px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    #game-viewport.is-mobile .ceramic-modal {
+      width: 100%;
+      height: 92%;
+      max-height: 92%;
+      border-radius: 20px 20px 0 0;
+      align-self: flex-end;
+    }
+    #game-viewport.is-mobile .modal-backdrop { padding: 0; }
+    #game-viewport.is-mobile .cm-grid {
+      grid-template-columns: 1fr;
+      overflow-y: auto;
+    }
+    #game-viewport.is-mobile .cm-left { padding: 14px; }
+    #game-viewport.is-mobile .toast-stack {
+      top: 58px;
+      left: 12px;
+      right: 12px;
+      max-width: none;
+    }
+
+    /* Native small screens auto-activate mobile framing */
+    @media (max-width: 767px) {
+      .review-bar .rb-note { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <!-- QA & DESIGN REVIEW HARNESS BAR -->
+  <div class="review-bar">
+    <div class="rb-group">
+      <span class="rb-title">✦ THỦY TỘC · Phase 0.2 Prototype</span>
+      <button class="rb-pill active" data-device="desktop" onclick="setDeviceMode('desktop')">Desktop PC</button>
+      <button class="rb-pill" data-device="mobile" onclick="setDeviceMode('mobile')">Mobile 390×844</button>
+      <button class="rb-pill" data-device="mobile-sm" onclick="setDeviceMode('mobile-sm')">Mobile Nhỏ 360</button>
+      <button class="rb-pill" data-device="tablet" onclick="setDeviceMode('tablet')">Tablet 820</button>
+    </div>
+    <div class="rb-group">
+      <button class="rb-pill active" data-sim="live" onclick="setSimState('live')">Live</button>
+      <button class="rb-pill warn" data-sim="warn" onclick="setSimState('warn')">Nước đục</button>
+      <button class="rb-pill" data-sim="loading" onclick="setSimState('loading')">Loading</button>
+      <button class="rb-pill" data-sim="empty" onclick="setSimState('empty')">Empty</button>
+      <button class="rb-pill warn" data-sim="error" onclick="setSimState('error')">Error</button>
+      <button class="rb-pill" onclick="triggerTraitUnlock()">Mở Tính Cách Ẩn</button>
+    </div>
+    <span class="rb-note">Prototype tương tác cục bộ (Chưa nối API/DB)</span>
+  </div>
+
+  <div class="stage-host">
+    <div id="game-viewport">
+      <!-- LAYER 0: 2.5D AQUARIUM CANVAS -->
+      <canvas id="aquarium-canvas"></canvas>
+
+      <!-- LAYER 1A: PC LEFT SLIM RAIL (M1-A ONLY — ZERO FAKE BUTTONS) -->
+      <nav class="pc-rail glass hud-layer" id="pc-rail" aria-label="Điều hướng chính PC">
+        <div class="rail-brand" onclick="toggleRailExpand()" title="Thu gọn / Mở rộng thanh điều hướng">
+          <div class="brand-seal">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#e9fbf7" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21c-4-2-7-6-7-10a7 7 0 0 1 14 0c0 4-3 8-7 10Z"/><path d="M12 7v14"/></svg>
+          </div>
+          <div class="brand-label"><strong>THỦY TỘC</strong><span>Hồ Cá Việt</span></div>
+        </div>
+        <button class="rail-btn active" id="nav-home" onclick="closeAllPanels()" title="Hồ Cá 2.5D">
+          <svg viewBox="0 0 24 24"><path d="M3 12c2-3 5-5 9-5s7 2 9 5c-2 3-5 5-9 5s-7-2-9-5Z"/><circle cx="15" cy="12" r="1.5"/></svg>
+          <span class="lbl">Hồ Cá</span>
+        </button>
+        <button class="rail-btn" id="nav-care" onclick="openCarePanel('food')" title="Cho Ăn & Chăm Sóc [F]">
+          <svg viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+          <span class="lbl">Chăm Sóc</span>
+        </button>
+        <div class="rail-footer">
+          <button class="rail-btn" id="nav-settings" onclick="openSettings()" title="Cài Đặt [S]">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+            <span class="lbl">Cài Đặt</span>
+          </button>
+        </div>
+      </nav>
+
+      <!-- LAYER 1B: MOBILE BOTTOM DOCK (Thumb-Zone >= 44px) -->
+      <nav class="mobile-dock glass hud-layer" aria-label="Điều hướng chính Mobile">
+        <button class="dock-btn active" id="mnav-home" onclick="closeAllPanels()">
+          <svg viewBox="0 0 24 24"><path d="M3 12c2-3 5-5 9-5s7 2 9 5c-2 3-5 5-9 5s-7-2-9-5Z"/><circle cx="15" cy="12" r="1.5"/></svg>
+          Hồ Cá
+        </button>
+        <button class="dock-btn" id="mnav-food" onclick="openCarePanel('food')">
+          <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="2"/><circle cx="15" cy="11" r="2"/><circle cx="10" cy="16" r="2"/></svg>
+          Cho Ăn
+        </button>
+        <button class="dock-btn" id="mnav-water" onclick="openCarePanel('env')">
+          <svg viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+          Nước
+        </button>
+        <button class="dock-btn" id="mnav-settings" onclick="openSettings()">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3m0 12v3m9-9h-3M6 12H3"/></svg>
+          Cài Đặt
+        </button>
+      </nav>
+
+      <!-- LAYER 2: AMBIENT STATUS BAR (Minimal — expands on demand) -->
+      <div class="top-hud hud-layer">
+        <button class="ambient-pill glass" id="eco-pill-btn" onclick="toggleEcoPopover()">
+          <span id="tank-name-label">Hồ Gốm Chu Đậu · 40L</span>
+          <span class="eco-badge ok" id="eco-badge">✓ Tốt 91</span>
+          <span style="opacity:.7; font-size:11px">▾</span>
+        </button>
+
+        <div class="wallet-pill glass" title="Tài nguyên hoạt động ở M1-A">
+          <span class="wallet-item" style="color:#f0c46c"><span>●</span><span id="gold-val">1,250</span></span>
+          <span class="wallet-item" style="color:#7ef0bb"><span>◆</span><span id="eco-pts-val">84</span></span>
+        </div>
+      </div>
+
+      <!-- Ecology Popover (Hidden by default) -->
+      <div class="eco-popover glass hud-layer" id="eco-popover">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px">
+          <strong style="font-size:13.5px">Môi Trường Sinh Thái Hồ</strong>
+          <span style="font-size:11px; color:#8be8d9" id="pop-density">3/5 cá · 26.0°C</span>
+        </div>
+        <div class="metric-row">
+          <div class="metric-head"><span>Chất lượng nước</span><strong id="pop-wq">92%</strong></div>
+          <div class="bar-track"><div class="bar-fill" id="pop-bar-wq" style="width:92%; background:var(--status-ok)"></div></div>
+        </div>
+        <div class="metric-row">
+          <div class="metric-head"><span>Độ sạch đáy &amp; lọc</span><strong id="pop-clean">89%</strong></div>
+          <div class="bar-track"><div class="bar-fill" id="pop-bar-clean" style="width:89%; background:var(--brand-jade)"></div></div>
+        </div>
+        <div class="metric-row">
+          <div class="metric-head"><span>Hòa hợp đàn cá</span><strong>Thân thiện (+68)</strong></div>
+          <div class="bar-track"><div class="bar-fill" style="width:84%; background:#5dc8b7"></div></div>
+        </div>
+        <div style="display:flex; gap:8px; margin-top:12px">
+          <button class="p-btn p-btn-jade" style="flex:1; height:36px; font-size:12px" onclick="cleanAquarium()">Thay nước nhanh</button>
+          <button class="p-btn p-btn-glass" style="height:36px; font-size:12px" onclick="openCarePanel('env')">Chi tiết</button>
+        </div>
+      </div>
+
+      <!-- Feed Mode Hint Banner -->
+      <div class="feed-banner hud-layer" id="feed-banner">
+        <span id="feed-banner-text">Chạm vào mặt nước để thả Trùn chỉ tươi</span>
+        <button class="p-btn p-btn-glass" style="height:28px; padding:0 10px; font-size:11.5px; border-radius:99px" onclick="stopFeedMode()">Xong</button>
+      </div>
+
+      <!-- LAYER 3: QUICK ACTIONS (PC bottom-center + Mobile Zen FAB) -->
+      <div class="quick-dock glass hud-layer">
+        <button class="qa-btn primary" id="qa-feed" onclick="openCarePanel('food')">
+          <svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="2"/><circle cx="15" cy="11" r="2"/><circle cx="10" cy="16" r="2"/></svg>
+          Cho ăn <span class="kbd-hint">F</span>
+        </button>
+        <button class="qa-btn" id="qa-care" onclick="openCarePanel('env')">
+          <svg viewBox="0 0 24 24"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+          Nước &amp; Lịch <span class="kbd-hint">C</span>
+        </button>
+        <button class="qa-btn" id="qa-zen" onclick="toggleZenMode()">
+          <svg viewBox="0 0 24 24"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+          Ngắm Zen <span class="kbd-hint">Z</span>
+        </button>
+      </div>
+
+      <button class="mobile-zen-fab glass hud-layer" onclick="toggleZenMode()">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6-10-6-10-6Z"/><circle cx="12" cy="12" r="2.5"/></svg>
+        Zen
+      </button>
+
+      <!-- Zen Exit Pill -->
+      <button class="zen-exit-btn glass" onclick="toggleZenMode()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#8be8d9" stroke-width="1.9"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        Thoát Ngắm Cá (Z)
+      </button>
+
+      <!-- LAYER 4A: QUICK FISH DETAIL (Drawer on PC / Bottom Sheet on Mobile) -->
+      <aside class="context-panel glass hud-layer" id="panel-fish-quick" aria-label="Thông tin nhanh cá">
+        <div class="sheet-drag-bar"></div>
+        <div class="panel-head">
+          <div>
+            <div style="display:flex; align-items:center; gap:8px">
+              <h3 id="qd-name">Lam Ngọc</h3>
+              <span id="qd-rarity" style="font-size:10.5px; font-weight:700; padding:2px 7px; border-radius:99px; background:var(--rarity-r); color:#fff">R ··</span>
+            </div>
+            <div class="sub" id="qd-species">Cá Lia Thia · Trưởng thành · Thế hệ F0</div>
+          </div>
+          <button class="icon-close" onclick="closeAllPanels()" title="Đóng [Esc]">✕</button>
+        </div>
+        <div class="panel-body">
+          <div style="background:rgba(43,155,138,0.14); border:1px solid rgba(130,223,208,0.28); border-radius:12px; padding:10px 12px">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:4px">
+              <span style="font-size:11.5px; color:#8be8d9; font-weight:700" id="qd-pers-title">Tính cách: Kiêu sa (Proud)</span>
+              <span style="font-size:11px; color:var(--text-on-dark-secondary)" id="qd-temp-label">Khí chất: Tự tin</span>
+            </div>
+            <div style="font-size:12px; color:#dceeed" id="qd-pers-desc">Thích nước sạch &gt;85%, hưởng +25% hiệu quả thức ăn Tăng sắc tố.</div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px">
+            <div class="metric-row" style="margin:0"><div class="metric-head"><span>Sức khỏe</span><strong id="qd-health">94%</strong></div><div class="bar-track"><div class="bar-fill" id="qd-bar-health" style="width:94%; background:var(--status-ok)"></div></div></div>
+            <div class="metric-row" style="margin:0"><div class="metric-head"><span>Độ no</span><strong id="qd-hunger">82%</strong></div><div class="bar-track"><div class="bar-fill" id="qd-bar-hunger" style="width:82%; background:#50b5a4"></div></div></div>
+            <div class="metric-row" style="margin:0"><div class="metric-head"><span>Tâm trạng</span><strong id="qd-mood">91%</strong></div><div class="bar-track"><div class="bar-fill" id="qd-bar-mood" style="width:91%; background:#64a7e3"></div></div></div>
+            <div class="metric-row" style="margin:0"><div class="metric-head"><span>Thể trạng</span><strong id="qd-cond">90%</strong></div><div class="bar-track"><div class="bar-fill" id="qd-bar-cond" style="width:90%; background:var(--accent-sun-gold)"></div></div></div>
+          </div>
+
+          <div style="background:rgba(255,255,255,0.04); border:1px solid rgba(255,255,255,0.08); border-radius:12px; padding:10px 12px">
+            <div class="metric-head"><span>Độ gắn kết (Bond · Mốc 2: Quen hơi)</span><strong id="qd-bond">265 / 1000</strong></div>
+            <div class="bar-track"><div class="bar-fill" id="qd-bar-bond" style="width:26.5%; background:linear-gradient(90deg, var(--brand-jade), #8be8d9)"></div></div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px">
+            <button class="p-btn p-btn-jade" onclick="petSelectedFish()">♥ Vuốt ve cá</button>
+            <button class="p-btn p-btn-glass" onclick="openCarePanel('food')">● Cho ăn riêng</button>
+          </div>
+          <button class="p-btn p-btn-glass" style="width:100%" onclick="openFullFishDetail()">Mở Hồ Sơ Chi Tiết &amp; 8 Gen →</button>
+        </div>
+      </aside>
+
+      <!-- LAYER 4B: FEEDING & CARE PANEL -->
+      <aside class="context-panel glass hud-layer" id="panel-care" aria-label="Chăm sóc và cho ăn">
+        <div class="sheet-drag-bar"></div>
+        <div class="panel-head">
+          <div>
+            <h3>Chăm Sóc &amp; Dinh Dưỡng</h3>
+            <div class="sub">Không có loại thức ăn tốt nhất cho mọi cá</div>
+          </div>
+          <button class="icon-close" onclick="closeAllPanels()" title="Đóng [Esc]">✕</button>
+        </div>
+        <div class="panel-body">
+          <div class="p-tabs">
+            <button class="p-tab active" id="ctab-food" onclick="switchCareTab('food')">5 Thức ăn</button>
+            <button class="p-tab" id="ctab-env" onclick="switchCareTab('env')">Môi trường</button>
+            <button class="p-tab" id="ctab-sched" onclick="switchCareTab('sched')">Lịch tự động</button>
+          </div>
+
+          <!-- Tab 1: 5 Food Categories -->
+          <div id="care-view-food" style="display:flex; flex-direction:column; gap:8px">
+            <div style="font-size:12px; color:#9bd8ce">Chọn 1 loại rồi <strong>chạm trực tiếp mặt nước</strong> để thả mồi:</div>
+            <div id="food-list" style="display:flex; flex-direction:column; gap:8px"></div>
+            <button class="p-btn p-btn-jade" style="margin-top:4px" onclick="dropFoodAtRandom()">Rải 1 phần xuống giữa hồ</button>
+          </div>
+
+          <!-- Tab 2: Environment & Water -->
+          <div id="care-view-env" style="display:none; flex-direction:column; gap:11px">
+            <div class="metric-row" style="margin:0"><div class="metric-head"><span>Chất lượng nước (Sinh học)</span><strong id="care-wq">92%</strong></div><div class="bar-track"><div class="bar-fill" id="care-bar-wq" style="width:92%; background:var(--status-ok)"></div></div></div>
+            <div class="metric-row" style="margin:0"><div class="metric-head"><span>Độ sạch đáy &amp; cặn</span><strong id="care-clean">89%</strong></div><div class="bar-track"><div class="bar-fill" id="care-bar-clean" style="width:89%; background:var(--brand-jade)"></div></div></div>
+            <div class="toggle-row">
+              <div><strong style="font-size:13px">Nhiệt độ nước mục tiêu</strong><div style="font-size:11px; color:var(--text-on-dark-secondary)">Tối ưu cho Lia Thia, Vàng, Trê: 25–27°C</div></div>
+              <div style="display:flex; align-items:center; gap:6px">
+                <button class="icon-close" style="width:30px;height:30px" onclick="adjustTemp(-0.5)">−</button>
+                <strong id="temp-val" style="min-width:44px; text-align:center">26.0°C</strong>
+                <button class="icon-close" style="width:30px;height:30px" onclick="adjustTemp(0.5)">+</button>
+              </div>
+            </div>
+            <div class="toggle-row">
+              <div><strong style="font-size:13px">Hệ thống lọc tràn gốm (Cấp 1)</strong><div style="font-size:11px; color:var(--text-on-dark-secondary)">Cây Rong đuôi chó + Lũa tràm: +18% lọc sinh học</div></div>
+              <span style="color:#7ef0bb; font-size:12px; font-weight:700">94%</span>
+            </div>
+            <button class="p-btn p-btn-jade" onclick="cleanAquarium()">✦ Thay nước &amp; Vệ sinh hồ (Miễn phí)</button>
+          </div>
+
+          <!-- Tab 3: Auto-Feed Schedule (Offline safe) -->
+          <div id="care-view-sched" style="display:none; flex-direction:column; gap:10px">
+            <div style="font-size:12px; color:var(--text-on-dark-secondary); background:rgba(43,155,138,0.14); padding:10px 12px; border-radius:11px; border:1px solid rgba(130,223,208,0.22)">
+              Cá tiếp tục phát triển khi bạn offline và <strong>không bao giờ chết vĩnh viễn</strong>. Bật lịch tự động để hệ thống tự cho ăn từ kho.
+            </div>
+            <div class="toggle-row">
+              <div><strong style="font-size:13px">Khung sáng · 08:00</strong><div style="font-size:11px; color:var(--text-on-dark-secondary)">Cám viên nổi (Cơ bản) · 1 phần</div></div>
+              <button class="switch on" onclick="this.classList.toggle('on')"></button>
+            </div>
+            <div class="toggle-row">
+              <div><strong style="font-size:13px">Khung tối · 19:30</strong><div style="font-size:11px; color:var(--text-on-dark-secondary)">Tảo xoắn Việt (Tăng sắc tố) · 1 phần</div></div>
+              <button class="switch on" onclick="this.classList.toggle('on')"></button>
+            </div>
+            <button class="p-btn p-btn-jade" onclick="showToast('Đã lưu Lịch chăm sóc tự động lên máy chủ!')">Lưu lịch chăm sóc</button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- FULL FISH DETAIL CERAMIC MODAL (Mockup 06) -->
+      <div class="modal-backdrop" id="modal-full-detail" onclick="if(event.target===this) closeFullFishDetail()">
+        <div class="ceramic-modal">
+          <div class="cm-head">
+            <div>
+              <h3 id="fd-title">Lam Ngọc — Cá Lia Thia Đồng Bằng</h3>
+              <div style="font-size:12px; color:#9bd8ce" id="fd-sub">UUID #VN-0014 · Thế hệ F0 · Nguồn gốc: Hồ Tân Thủ</div>
+            </div>
+            <button class="icon-close" onclick="closeFullFishDetail()">✕</button>
+          </div>
+          <div class="cm-grid">
+            <div class="cm-left">
+              <div>
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px">
+                  <span style="font-size:11px; font-weight:700; padding:3px 9px; border-radius:99px; background:var(--rarity-r); color:#fff" id="fd-rarity">R ·· Hiếm</span>
+                  <span style="font-size:11.5px; color:#7ef0bb">✓ Đang trong hồ</span>
+                </div>
+                <canvas id="detail-fish-canvas" width="264" height="175" style="width:100%; height:175px; border-radius:14px; background:radial-gradient(circle at 45% 40%, #19515a, #081c24); border:1px solid rgba(130,223,208,0.22)"></canvas>
+              </div>
+              <div style="display:flex; flex-direction:column; gap:8px">
+                <div style="font-size:12px; color:#aec8cc">Đổi biệt danh (tối đa 20 ký tự):</div>
+                <div style="display:flex; gap:6px">
+                  <input id="fd-rename-input" style="flex:1; height:36px; border-radius:9px; border:1px solid rgba(130,223,208,0.3); background:rgba(0,0,0,0.28); color:#fff; padding:0 10px; font-family:inherit; font-size:12.5px" maxlength="20" />
+                  <button class="p-btn p-btn-jade" style="height:36px; padding:0 12px; font-size:12px" onclick="saveFishNickname()">Lưu</button>
+                </div>
+              </div>
+            </div>
+            <div class="cm-right">
+              <div class="c-tabs">
+                <button class="c-tab active" onclick="switchDetailTab('personality', this)">Tính cách &amp; Khí chất</button>
+                <button class="c-tab" onclick="switchDetailTab('genes', this)">Bộ 8 Gen (M2)</button>
+                <button class="c-tab" onclick="switchDetailTab('story', this)">Nhật ký &amp; Chỉ số</button>
+              </div>
+
+              <!-- Tab A: Personality & 2-axis Temperament Compass -->
+              <div id="fd-tab-personality" style="display:flex; flex-direction:column; gap:12px">
+                <div class="c-card">
+                  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px">
+                    <strong style="font-size:14px" id="fd-p-primary">Tính cách chính: Kiêu sa (Proud)</strong>
+                    <span style="font-size:11.5px; color:var(--brand-jade); font-weight:700" id="fd-p-secondary">Phụ (40%): Tò mò</span>
+                  </div>
+                  <p style="margin:0; font-size:12.5px; color:var(--text-on-light-secondary)" id="fd-p-effects">+25% hiệu quả thức ăn Tăng sắc tố · +25% điểm Triển lãm · Trong Auto Battle ưu tiên mục tiêu ATK cao nhất (+12% sát thương mục tiêu đầy máu).</p>
+                </div>
+
+                <div class="c-card">
+                  <strong style="font-size:13px; display:block; margin-bottom:8px">La bàn Khí chất hiện tại (Giới hạn trôi ±45 quanh gốc bẩm sinh)</strong>
+                  <div class="compass-wrap">
+                    <svg width="118" height="118" viewBox="0 0 120 120" style="flex-shrink:0">
+                      <rect x="6" y="6" width="108" height="108" rx="14" fill="#f2ece0" stroke="#d4c7b0"/>
+                      <line x1="60" y1="12" x2="60" y2="108" stroke="#c3b49b" stroke-dasharray="3 3"/>
+                      <line x1="12" y1="60" x2="108" y2="60" stroke="#c3b49b" stroke-dasharray="3 3"/>
+                      <circle cx="76" cy="42" r="22" fill="rgba(43,155,138,0.14)" stroke="#2b9b8a" stroke-dasharray="3 2"/>
+                      <circle cx="82" cy="36" r="5.5" fill="#d4664e" stroke="#fff" stroke-width="2"/>
+                      <text x="60" y="18" text-anchor="middle" font-size="7.5" fill="#465f69">Hưng phấn</text>
+                      <text x="60" y="110" text-anchor="middle" font-size="7.5" fill="#465f69">Ủ rũ</text>
+                      <text x="104" y="57" text-anchor="end" font-size="7.5" fill="#465f69">Tin cậy</text>
+                    </svg>
+                    <div style="font-size:12px; color:var(--text-on-light-secondary)">
+                      <div><strong>Khí chất:</strong> <span style="color:#b64f39; font-weight:700" id="fd-temp-state">Tự tin sáng nước</span></div>
+                      <div style="margin-top:4px">Vùng vòng tròn nét đứt là <em>giới hạn trôi tự nhiên</em> giúp cá không biến chất hoàn toàn khỏi bản tính gốc.</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="c-card" style="background:#edf7f5; border-color:#b8dfd8">
+                  <div style="display:flex; justify-content:space-between; font-size:12.5px; margin-bottom:4px">
+                    <strong style="color:#155a51">◎ Tính cách ẩn: Đang khai phá (6/10)</strong>
+                    <span style="color:#1c7a6d; font-weight:700">60%</span>
+                  </div>
+                  <div style="font-size:11.5px; color:#365e59">Cho ăn đúng thức ăn yêu thích 10 lần hoặc đạt Bond Mốc 3 để đánh thức đặc điểm tiềm ẩn (có mặt ở cả cá N/R!).</div>
+                </div>
+              </div>
+
+              <!-- Tab B: 8 Genes -->
+              <div id="fd-tab-genes" style="display:none; flex-direction:column; gap:10px">
+                <div class="gene-grid">
+                  <div class="gene-chip"><strong>1. ColorGene</strong><br/>Trội: Ngọc Lam · Lặn: Đỏ Son (Hạng A)</div>
+                  <div class="gene-chip"><strong>2. PatternGene</strong><br/>Trội: Ánh Kim · Lặn: Koi Việt (Hạng A)</div>
+                  <div class="gene-chip"><strong>3. FinGene</strong><br/>Trội: Halfmoon · Lặn: Crowntail (Hạng S)</div>
+                  <div class="gene-chip"><strong>4. SizeGene</strong><br/>Hệ số 1.08x · Dáng chuẩn (Hạng A)</div>
+                  <div class="gene-chip"><strong>5. VitalGene</strong><br/>HP/DEF +11% · Đề kháng tốt (Hạng A)</div>
+                  <div class="gene-chip"><strong>6. CombatGene</strong><br/>ATK/CRIT +14% · Sắc bén (Hạng S)</div>
+                  <div class="gene-chip"><strong>7. SkillGene</strong><br/>Phồng Mang Xung Kích Cấp 2</div>
+                  <div class="gene-chip"><strong>8. PersonalityGene</strong><br/>Alen trội: Kiêu sa · Lặn: Cảnh giác</div>
+                </div>
+                <div class="c-card" style="font-size:12px; color:var(--text-on-light-secondary)">
+                  <strong>Phả hệ:</strong> Cá thuần chủng thế hệ <strong>F0</strong> (hệ số cận huyết $F = 0.000$). Tính năng Lai tạo &amp; Cây phả hệ đa đời mở khóa ở Milestone 2.
+                </div>
+              </div>
+
+              <!-- Tab C: Growth Log & Stats -->
+              <div id="fd-tab-story" style="display:none; flex-direction:column; gap:10px">
+                <div class="c-card">
+                  <strong style="font-size:13px; display:block; margin-bottom:6px">Chỉ số Chiến đấu Dự kiến (6 chỉ số chuẩn)</strong>
+                  <div style="display:grid; grid-template-columns:repeat(3,1fr); gap:8px; font-size:12px">
+                    <div>HP: <strong>420</strong></div><div>ATK: <strong>96</strong></div><div>DEF: <strong>58</strong></div>
+                    <div>SPD: <strong>114</strong></div><div>CRIT: <strong>24%</strong></div><div>RES: <strong>16%</strong></div>
+                  </div>
+                </div>
+                <div class="c-card" style="font-size:12px; color:var(--text-on-light-secondary)">
+                  <strong style="color:var(--text-on-light-primary); display:block; margin-bottom:6px">Nhật ký phát triển</strong>
+                  <div>• 15/12/2026 — Chuyển khí chất sang <em>Tự tin sáng nước</em> nhờ nước đạt 92%.</div>
+                  <div>• 14/12/2026 — Đạt mốc gắn kết <em>Quen hơi</em> sau 5 lần được vuốt ve.</div>
+                  <div>• 12/12/2026 — Gia nhập Hồ Gốm Chu Đậu (40L).</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- SETTINGS MODAL (M1-A) -->
+      <div class="modal-backdrop" id="modal-settings" onclick="if(event.target===this) closeSettings()">
+        <div class="settings-modal glass">
+          <div class="panel-head">
+            <div>
+              <h3>Cài Đặt Hệ Thống &amp; Hiệu Năng</h3>
+              <div class="sub">Áp dụng tức thì lên engine 2.5D không cần tải lại trang</div>
+            </div>
+            <button class="icon-close" onclick="closeSettings()">✕</button>
+          </div>
+          <div class="panel-body">
+            <div class="toggle-row">
+              <div><strong style="font-size:13px">Giảm chuyển động (Reduced Motion)</strong><div style="font-size:11px; color:var(--text-on-dark-secondary)">Tắt hoạt ảnh chuyển UI, giảm nhịp thở cảnh báo</div></div>
+              <button class="switch" id="sw-motion" onclick="toggleReducedMotion()"></button>
+            </div>
+            <div class="toggle-row">
+              <div><strong style="font-size:13px">Tắt hiệu ứng nặng (Low VFX / Bảo vệ 60 FPS)</strong><div style="font-size:11px; color:var(--text-on-dark-secondary)">Tắt tia nắng, caustic động &amp; blur kính trên máy yếu</div></div>
+              <button class="switch" id="sw-vfx" onclick="toggleLowVfx()"></button>
+            </div>
+            <div class="toggle-row">
+              <div><strong style="font-size:13px">Âm thanh tiếng nước &amp; suối</strong><div style="font-size:11px; color:var(--text-on-dark-secondary)">Dịu nhẹ cho chế độ Ngắm Cá Zen</div></div>
+              <input type="range" min="0" max="100" value="65" style="accent-color:var(--brand-jade); width:110px" />
+            </div>
+            <div style="border-top:1px solid rgba(255,255,255,0.1); padding-top:12px; display:flex; justify-content:space-between; align-items:center">
+              <div style="font-size:12px; color:var(--text-on-dark-secondary)">Tài khoản: <strong style="color:#fff">nghenhan_viet@thuytoc.vn</strong></div>
+              <button class="p-btn p-btn-danger" style="height:36px; font-size:12px" onclick="openLogoutConfirm()">Đăng xuất</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- CUSTOM CONFIRM MODAL (Zero native alert/confirm) -->
+      <div class="modal-backdrop" id="modal-confirm" onclick="if(event.target===this) closeLogoutConfirm()">
+        <div style="width:min(380px, 92%); background:var(--surface-ceramic); color:var(--text-on-light-primary); border-radius:18px; padding:20px; box-shadow:var(--shadow-modal)">
+          <h3 style="margin:0 0 8px; font-size:16.5px">Xác nhận đăng xuất?</h3>
+          <p style="margin:0 0 16px; font-size:13px; color:var(--text-on-light-secondary)">Đàn cá của bạn vẫn tiếp tục phát triển an toàn khi offline theo Lịch chăm sóc tự động.</p>
+          <div style="display:flex; justify-content:flex-end; gap:8px">
+            <button class="p-btn" style="height:36px; background:#e8dfd0; color:#1c313a" onclick="closeLogoutConfirm()">Ở lại hồ</button>
+            <button class="p-btn p-btn-coral" style="height:36px" onclick="closeLogoutConfirm(); closeSettings(); showToast('Đã thu hồi phiên đăng nhập an toàn (Demo Custom Modal).')">Đăng xuất</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- SIMULATED SYSTEM STATES (Loading / Empty / Error / Trait Unlock) -->
+      <div class="state-overlay" id="overlay-loading">
+        <div class="state-card glass">
+          <div style="font-size:12px; color:#8be8d9; font-weight:700; margin-bottom:10px">ĐANG ĐỒNG BỘ MÔ PHỎNG OFFLINE...</div>
+          <div style="height:10px; border-radius:6px; background:rgba(130,223,208,0.2); width:65%; margin:0 auto 8px"></div>
+          <div style="height:10px; border-radius:6px; background:rgba(130,223,208,0.12); width:88%; margin:0 auto 14px"></div>
+          <button class="p-btn p-btn-glass" style="height:34px; font-size:12px" onclick="setSimState('live')">Hoàn tất tải (Live)</button>
+        </div>
+      </div>
+
+      <div class="state-overlay" id="overlay-empty">
+        <div class="state-card glass">
+          <div style="font-size:24px; margin-bottom:6px">🌿</div>
+          <h3 style="margin:0 0 6px; font-size:16px">Hồ Gốm Chu Đậu đang tĩnh lặng</h3>
+          <p style="margin:0 0 14px; font-size:12.5px; color:var(--text-on-dark-secondary)">Chưa có cá thể nào trong hồ. Hãy thả đàn cá khởi đầu gồm Lia Thia, Cá Vàng và Cá Trê vào thế giới nước.</p>
+          <button class="p-btn p-btn-jade" onclick="setSimState('live'); showToast('Đã thả 3 loài cá Việt vào hồ!')">Thả 3 cá khởi đầu vào hồ</button>
+        </div>
+      </div>
+
+      <div class="error-banner-top" id="overlay-error">
+        <span>⚠ Không thể đồng bộ với máy chủ. Tài sản cá của bạn vẫn được bảo vệ an toàn.</span>
+        <button class="p-btn p-btn-glass" style="height:30px; padding:0 10px; font-size:11.5px; white-space:nowrap" onclick="setSimState('live'); showToast('Đã khôi phục kết nối đồng bộ!')">Thử lại</button>
+      </div>
+
+      <div class="unlock-ribbon" id="unlock-ribbon">
+        <span style="color:#f5c559; font-size:18px">✦</span>
+        <div><strong>Khai mở Tính cách ẩn!</strong> · <em>Lam Ngọc</em> đánh thức <strong>Linh Hồn Triển Lãm (+20% điểm sắc đẹp)</strong></div>
+      </div>
+
+      <!-- TOAST STACK -->
+      <div class="toast-stack" id="toast-stack"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // STATE & DATA (3 Anatomically Distinct Vietnamese Species for M1-A)
+    // =========================================================================
+    const FOODS = [
+      { id: 'basic', name: 'Cám viên nổi', cat: 'Cơ bản', qty: 18, color: '#d8b46c', buoyancy: -0.05, pro: 'No đều · Ít đục nước (-1%)', con: 'Tăng trưởng chậm · Cá Kiêu sa ít thích', cleanDelta: -1, hungerDelta: 14, moodDelta: 4 },
+      { id: 'protein', name: 'Trùn chỉ tươi', cat: 'Giàu đạm', qty: 9, color: '#d96357', buoyancy: 0.32, pro: '+30% tốc độ lớn · Cá Trê/Lia Thia cực mê', con: 'Đục nước nhanh hơn 1.6x (-5%)', cleanDelta: -5, hungerDelta: 20, moodDelta: 9 },
+      { id: 'pigment', name: 'Tảo xoắn & Gấc đỏ', cat: 'Tăng sắc tố', qty: 7, color: '#e5884a', buoyancy: 0.16, pro: '+35% rực màu & điểm Triển lãm (Hợp Kiêu sa)', con: 'Không tăng thể lực · Giá cao hơn', cleanDelta: -2, hungerDelta: 15, moodDelta: 10 },
+      { id: 'recovery', name: 'Viên lá bàng khô', cat: 'Phục hồi', qty: 6, color: '#63b888', buoyancy: 0.45, pro: '+25 Sức khỏe · Dịu khí chất căng thẳng', con: 'Không tăng trưởng kích thước', cleanDelta: -1, hungerDelta: 10, moodDelta: 8 },
+      { id: 'special', name: 'Mồi sen mùa lễ', cat: 'Đặc biệt', qty: 3, color: '#f0cc69', buoyancy: 0.22, pro: '+Bond mạnh · Đẩy nhanh mở Tính cách ẩn', con: 'Hiếm · Dùng liên tục gây kén ăn 24h', cleanDelta: -2, hungerDelta: 18, moodDelta: 15 }
+    ];
+
+    const state = {
+      device: 'desktop',
+      simState: 'live',
+      zen: false,
+      reducedMotion: false,
+      lowVfx: false,
+      gold: 1250,
+      ecoPoints: 84,
+      waterQuality: 92,
+      cleanliness: 89,
+      tempC: 26.0,
+      selectedFishId: null,
+      hoveredFishId: null,
+      selectedFoodId: 'protein',
+      feedMode: false,
+      fish: [
+        {
+          id: 'f1', speciesId: 'vn_lia_thia', name: 'Lam Ngọc', speciesName: 'Cá Lia Thia',
+          rarity: 'R ··', rarityColor: '#48a878',
+          personality: 'Kiêu sa (Proud)', secondary: 'Tò mò', temperament: 'Tự tin sáng nước',
+          persDesc: 'Thích nước sạch >85%, hưởng +25% hiệu quả thức ăn Tăng sắc tố và +25% điểm Triển lãm.',
+          health: 94, hunger: 82, mood: 91, condition: 90, bond: 265,
+          x: 0.34, y: 0.32, z: 0.96, vx: 0.00075, vy: 0.00012, facing: 1,
+          targetX: 0.65, targetY: 0.34, phase: 0, bubble: null, bubbleUntil: 0, reactUntil: 0
+        },
+        {
+          id: 'f2', speciesId: 'vn_ca_vang', name: 'Hồng Phúc', speciesName: 'Cá Vàng',
+          rarity: 'N ·', rarityColor: '#8ea4ac',
+          personality: 'Thân thiện (Friendly)', secondary: 'Hiếu động', temperament: 'Hòa hợp ấm áp',
+          persDesc: 'Nhường mồi theo đàn, tăng +25% tốc độ gắn kết Bond và nâng tâm trạng cá bơi gần.',
+          health: 96, hunger: 76, mood: 95, condition: 92, bond: 340,
+          x: 0.56, y: 0.53, z: 1.02, vx: -0.0006, vy: -0.0001, facing: -1,
+          targetX: 0.28, targetY: 0.50, phase: 2.1, bubble: '♥ Vui vẻ', bubbleUntil: Date.now() + 4500, reactUntil: 0
+        },
+        {
+          id: 'f3', speciesId: 'vn_ca_tre', name: 'Kim Râu', speciesName: 'Cá Trê Vàng',
+          rarity: 'N ·', rarityColor: '#8ea4ac',
+          personality: 'Nhút nhát (Shy)', secondary: 'Bền bỉ', temperament: 'Cảnh giác nhẹ',
+          persDesc: 'Thích nấp gần chum gốm & lũa tràm, đợi cá khác ăn trước; cực khỏe chịu nước tốt.',
+          health: 98, hunger: 68, mood: 80, condition: 87, bond: 180,
+          x: 0.42, y: 0.77, z: 0.90, vx: 0.00048, vy: 0.00005, facing: 1,
+          targetX: 0.72, targetY: 0.79, phase: 4.3, bubble: null, bubbleUntil: 0, reactUntil: 0
+        }
+      ],
+      particles: [],
+      ripples: [],
+      bubbles: Array.from({ length: 18 }, (_, i) => ({
+        x: 0.85 + (Math.random() - 0.5) * 0.07,
+        y: Math.random(),
+        r: 1.5 + Math.random() * 3.5,
+        speed: 0.0008 + Math.random() * 0.0012
+      })),
+      pointer: { x: -1, y: -1, active: false }
+    };
+
+    const viewport = document.getElementById('game-viewport');
+    const canvas = document.getElementById('aquarium-canvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+      const rect = viewport.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    // =========================================================================
+    // PROCEDURAL 2.5D ANATOMY RIGS FOR 3 DISTINCT VIETNAMESE SPECIES
+    // (Lia Thia vs. Cá Vàng vs. Cá Trê — 100% distinct geometry, zero recolor!)
+    // =========================================================================
+    function drawFishAnatomy(c, f, px, py, scale, t) {
+      c.save();
+      c.translate(px, py);
+      const isReact = Date.now() < f.reactUntil;
+      const sway = Math.sin(t * (isReact ? 9 : 4.2) + f.phase);
+      const finWave = Math.sin(t * 5.6 + f.phase);
+
+      // Selected jade floor glow
+      if (state.selectedFishId === f.id) {
+        c.save();
+        c.strokeStyle = 'rgba(126, 240, 187, 0.78)';
+        c.lineWidth = 2;
+        c.beginPath();
+        c.ellipse(0, 0, 48 * scale, 26 * scale, 0, 0, Math.PI * 2);
+        c.stroke();
+        c.restore();
+      } else if (state.hoveredFishId === f.id) {
+        c.save();
+        c.strokeStyle = 'rgba(130, 223, 208, 0.42)';
+        c.lineWidth = 1.5;
+        c.beginPath();
+        c.ellipse(0, 0, 44 * scale, 23 * scale, 0, 0, Math.PI * 2);
+        c.stroke();
+        c.restore();
+      }
+
+      c.scale(f.facing * scale, scale);
+      if (isReact) c.rotate(sway * 0.08);
+
+      if (f.speciesId === 'vn_lia_thia') {
+        // --- CÁ LIA THIA (Betta splendens): Flowing silk Halfmoon fins + slender warrior body ---
+        // Flowing Halfmoon caudal tail
+        const tailGrad = c.createLinearGradient(-46, 0, -14, 0);
+        tailGrad.addColorStop(0, 'rgba(218, 92, 74, 0.92)');
+        tailGrad.addColorStop(0.55, 'rgba(47, 173, 160, 0.88)');
+        tailGrad.addColorStop(1, 'rgba(24, 118, 122, 0.95)');
+        c.fillStyle = tailGrad;
+        c.beginPath();
+        c.moveTo(-16, 0);
+        c.bezierCurveTo(-30, -28 + finWave * 4, -52, -24 + sway * 5, -50, sway * 3);
+        c.bezierCurveTo(-52, 24 + sway * 5, -30, 28 - finWave * 4, -16, 0);
+        c.fill();
+
+        // High silky dorsal fin
+        c.fillStyle = 'rgba(58, 196, 178, 0.82)';
+        c.beginPath();
+        c.moveTo(-14, -7);
+        c.bezierCurveTo(-24, -27 + finWave * 3, 2, -29 + finWave * 2, 11, -8);
+        c.closePath();
+        c.fill();
+
+        // Long sweeping anal fin
+        c.fillStyle = 'rgba(212, 102, 78, 0.80)';
+        c.beginPath();
+        c.moveTo(-16, 7);
+        c.bezierCurveTo(-24, 29 - finWave * 3, 8, 26, 12, 8);
+        c.closePath();
+        c.fill();
+
+        // Slender torpedo body
+        const bodyGrad = c.createLinearGradient(-20, -10, 26, 10);
+        bodyGrad.addColorStop(0, '#1a6c75');
+        bodyGrad.addColorStop(0.55, '#2eb2a2');
+        bodyGrad.addColorStop(1, '#1c4d5b');
+        c.fillStyle = bodyGrad;
+        c.beginPath();
+        c.moveTo(28, 0);
+        c.bezierCurveTo(18, -11, -8, -10, -20, 0);
+        c.bezierCurveTo(-8, 10, 18, 11, 28, 0);
+        c.fill();
+
+        // Iridescent scale shimmer line
+        c.strokeStyle = 'rgba(170, 250, 238, 0.45)';
+        c.lineWidth = 1.2;
+        c.beginPath();
+        c.moveTo(-12, -2); c.quadraticCurveTo(6, -5, 19, -1);
+        c.stroke();
+
+        // Pectoral fin (front 2.5D layer)
+        c.fillStyle = 'rgba(235, 166, 130, 0.65)';
+        c.beginPath();
+        c.ellipse(7, 4 + finWave * 1.5, 9, 4.5, 0.35, 0, Math.PI * 2);
+        c.fill();
+
+        // Eye
+        c.fillStyle = '#081820'; c.beginPath(); c.arc(19, -2.5, 3, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(20, -3.3, 1.1, 0, Math.PI * 2); c.fill();
+      } else if (f.speciesId === 'vn_ca_vang') {
+        // --- CÁ VÀNG (Carassius auratus): Plump round auspicious body + twin butterfly tail ---
+        // Twin forked flowing tail (2 overlapping lobes)
+        c.fillStyle = 'rgba(248, 224, 190, 0.82)';
+        c.beginPath();
+        c.moveTo(-18, -2);
+        c.bezierCurveTo(-34, -26 + sway * 5, -52, -16 + finWave * 4, -44, -2 + sway * 2);
+        c.bezierCurveTo(-52, 16 - finWave * 4, -34, 28 + sway * 5, -18, 3);
+        c.fill();
+
+        c.fillStyle = 'rgba(236, 128, 68, 0.78)';
+        c.beginPath();
+        c.moveTo(-18, 0);
+        c.bezierCurveTo(-30, -18 + sway * 4, -45, -8, -38, 1);
+        c.bezierCurveTo(-45, 12, -30, 20 + sway * 4, -18, 0);
+        c.fill();
+
+        // Rounded dorsal fin
+        c.fillStyle = 'rgba(244, 152, 82, 0.85)';
+        c.beginPath();
+        c.moveTo(-10, -14);
+        c.quadraticCurveTo(2, -28 + finWave * 2, 12, -13);
+        c.closePath();
+        c.fill();
+
+        // Plump round body (Orange-gold & pearl ivory calico)
+        const g = c.createRadialGradient(8, -6, 4, 2, 0, 28);
+        g.addColorStop(0, '#ffbe6b');
+        g.addColorStop(0.55, '#e8783a');
+        g.addColorStop(1, '#c94c2c');
+        c.fillStyle = g;
+        c.beginPath();
+        c.ellipse(3, 0, 25, 17, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // Pearl ivory belly/calico patch
+        c.fillStyle = 'rgba(255, 246, 232, 0.86)';
+        c.beginPath();
+        c.ellipse(1, 7, 15, 7.5, -0.1, 0, Math.PI * 2);
+        c.fill();
+
+        // Graceful pectoral fin
+        c.fillStyle = 'rgba(255, 234, 206, 0.75)';
+        c.beginPath();
+        c.ellipse(8, 7 + finWave * 1.5, 9, 5, 0.45, 0, Math.PI * 2);
+        c.fill();
+
+        // Expressive eye
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(18, -3.5, 4.1, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#121c22'; c.beginPath(); c.arc(19, -3.5, 2.3, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(19.8, -4.4, 0.9, 0, Math.PI * 2); c.fill();
+      } else {
+        // --- CÁ TRÊ VÀNG (Clarias macrocephalus): Elongated smooth body + 4 pairs of undulating whiskers ---
+        // Continuous long dorsal & anal ribbon fins
+        c.fillStyle = 'rgba(164, 124, 52, 0.78)';
+        c.beginPath();
+        c.moveTo(-42, sway * 3.5);
+        c.quadraticCurveTo(-15, -15 + finWave * 1.5, 14, -9);
+        c.lineTo(12, 8);
+        c.quadraticCurveTo(-15, 14 - finWave * 1.5, -42, sway * 3.5);
+        c.fill();
+
+        // Smooth elongated scaleless body (golden-olive catfish)
+        const cg = c.createLinearGradient(-40, -8, 32, 8);
+        cg.addColorStop(0, '#7c6228');
+        cg.addColorStop(0.5, '#c89b3c');
+        cg.addColorStop(1, '#9d7629');
+        c.fillStyle = cg;
+        c.beginPath();
+        c.moveTo(32, 1);
+        c.bezierCurveTo(22, -10, -14, -9, -40, sway * 3);
+        c.bezierCurveTo(-14, 10, 20, 10, 32, 1);
+        c.fill();
+
+        // Soft cream underside
+        c.fillStyle = 'rgba(244, 226, 174, 0.65)';
+        c.beginPath();
+        c.ellipse(5, 5, 18, 3.8, 0, 0, Math.PI * 2);
+        c.fill();
+
+        // 4 DISTINCT WHISKER PAIRS (Râu dài đặc trưng Cá Trê!)
+        c.strokeStyle = '#e7c979';
+        c.lineWidth = 1.4;
+        c.lineCap = 'round';
+        const whiskers = [
+          [30, -1, 46, -12 + finWave * 3],
+          [31, 1, 50, 2 + sway * 3],
+          [29, 3, 45, 13 - finWave * 2.5],
+          [26, 4, 38, 17 + sway * 2]
+        ];
+        whiskers.forEach(([x1, y1, x2, y2]) => {
+          c.beginPath();
+          c.moveTo(x1, y1);
+          c.quadraticCurveTo((x1 + x2) / 2, y1 + (y2 - y1) * 0.25, x2, y2);
+          c.stroke();
+        });
+
+        // Small alert eye
+        c.fillStyle = '#121812'; c.beginPath(); c.arc(22, -3, 2.2, 0, Math.PI * 2); c.fill();
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(22.6, -3.5, 0.8, 0, Math.PI * 2); c.fill();
+      }
+      c.restore();
+    }
+
+    // =========================================================================
+    // 2.5D AQUARIUM SCENE RENDER LOOP
+    // =========================================================================
+    function renderAquarium(nowMs) {
+      const t = nowMs * 0.001;
+      const w = viewport.clientWidth;
+      const h = viewport.clientHeight;
+      if (!w || !h) return;
+
+      // Water clarity tint based on ecology (Diegetic warning!)
+      const murk = Math.max(0, (78 - state.waterQuality) / 78);
+
+      // Layer 0A: Deep natural water gradient
+      const bg = ctx.createLinearGradient(0, 0, 0, h);
+      bg.addColorStop(0, murk > 0.25 ? '#234c49' : '#1b5b64');
+      bg.addColorStop(0.45, murk > 0.25 ? '#153636' : '#0f3a46');
+      bg.addColorStop(1, '#061a23');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, w, h);
+
+      // Surface shimmer & sunbeams (Disabled in Low VFX)
+      if (!state.lowVfx) {
+        const beamShift = state.reducedMotion ? 0 : Math.sin(t * 0.45) * 18;
+        for (let i = 0; i < 4; i++) {
+          const bx = w * (0.18 + i * 0.22) + beamShift * (i % 2 ? 1 : -0.7);
+          const ray = ctx.createLinearGradient(bx, 0, bx + 65, h * 0.85);
+          ray.addColorStop(0, 'rgba(176, 245, 232, 0.13)');
+          ray.addColorStop(0.65, 'rgba(92, 198, 186, 0.04)');
+          ray.addColorStop(1, 'rgba(92, 198, 186, 0)');
+          ctx.fillStyle = ray;
+          ctx.beginPath();
+          ctx.moveTo(bx - 28, 0);
+          ctx.lineTo(bx + 36, 0);
+          ctx.lineTo(bx + 120, h * 0.88);
+          ctx.lineTo(bx - 12, h * 0.88);
+          ctx.closePath();
+          ctx.fill();
+        }
+      }
+
+      // Surface mini lotus pads (Bản sắc Việt)
+      ctx.save();
+      const padSway = state.reducedMotion ? 0 : Math.sin(t * 1.1) * 3;
+      const pads = [
+        [w * 0.24 + padSway, 12, 34, 8],
+        [w * 0.29 + padSway * 0.8, 16, 22, 6],
+        [w * 0.72 - padSway, 13, 30, 7]
+      ];
+      pads.forEach(([x, y, rx, ry]) => {
+        ctx.fillStyle = 'rgba(46, 122, 92, 0.78)';
+        ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(155, 232, 206, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      });
+      ctx.restore();
+
+      // Layer 0B: Back parallax aquatic plants (Rong đuôi chó)
+      const swayAmt = state.reducedMotion ? 0 : 1;
+      const drawPlant = (bx, baseH, strands, color) => {
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineCap = 'round';
+        for (let s = 0; s < strands; s++) {
+          const ox = bx + (s - strands / 2) * 11;
+          const ph = baseH * (0.72 + (s % 3) * 0.14);
+          const dx = Math.sin(t * 1.2 + s + bx * 0.01) * 10 * swayAmt;
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(ox, h - 24);
+          ctx.quadraticCurveTo(ox + dx * 0.5, h - 24 - ph * 0.5, ox + dx, h - 24 - ph);
+          ctx.stroke();
+          // Soft leaf sprigs
+          ctx.lineWidth = 1.6;
+          for (let k = 0.25; k <= 0.9; k += 0.22) {
+            const lx = ox + dx * k;
+            const ly = h - 24 - ph * k;
+            ctx.beginPath();
+            ctx.moveTo(lx, ly); ctx.lineTo(lx - 8, ly - 5);
+            ctx.moveTo(lx, ly); ctx.lineTo(lx + 8, ly - 5);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      };
+      drawPlant(w * 0.16, h * 0.34, 5, 'rgba(32, 108, 92, 0.52)');
+      drawPlant(w * 0.82, h * 0.38, 6, 'rgba(28, 98, 86, 0.48)');
+
+      // Sandy river substrate (2.5D curved floor)
+      const floorY = h - 54;
+      const sandGrad = ctx.createLinearGradient(0, floorY - 12, 0, h);
+      sandGrad.addColorStop(0, '#5e5645');
+      sandGrad.addColorStop(0.45, '#3b372c');
+      sandGrad.addColorStop(1, '#1c1d19');
+      ctx.fillStyle = sandGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, floorY + 8);
+      ctx.quadraticCurveTo(w * 0.3, floorY - 10, w * 0.62, floorY + 6);
+      ctx.quadraticCurveTo(w * 0.85, floorY + 14, w, floorY - 2);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Floor caustic light ellipses
+      if (!state.lowVfx) {
+        ctx.fillStyle = 'rgba(138, 232, 218, 0.08)';
+        for (let c = 0; c < 6; c++) {
+          const cx = w * (0.12 + c * 0.15) + Math.sin(t * 0.9 + c) * 14 * swayAmt;
+          ctx.beginPath();
+          ctx.ellipse(cx, floorY + 14, 34, 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // Midground Vietnamese Decor: Lũa Tràm (Driftwood) + Chum Gốm Chu Đậu (Ceramic Jar)
+      ctx.save();
+      // Driftwood arc on left-mid
+      ctx.strokeStyle = '#473324';
+      ctx.lineWidth = 14;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(w * 0.18, floorY + 10);
+      ctx.quadraticCurveTo(w * 0.28, floorY - 46, w * 0.39, floorY - 18);
+      ctx.stroke();
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(w * 0.27, floorY - 22);
+      ctx.quadraticCurveTo(w * 0.31, floorY - 62, w * 0.35, floorY - 68);
+      ctx.stroke();
+
+      // Chum Gốm Chu Đậu (Vietnamese Ceramic Jar nestled in sand on right-mid)
+      const jx = w * 0.67;
+      const jy = floorY + 2;
+      ctx.save();
+      ctx.translate(jx, jy);
+      ctx.rotate(-0.22);
+      const jarGrad = ctx.createLinearGradient(-28, -22, 28, 20);
+      jarGrad.addColorStop(0, '#c8b99e');
+      jarGrad.addColorStop(0.55, '#8f7d63');
+      jarGrad.addColorStop(1, '#4b4032');
+      ctx.fillStyle = jarGrad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 34, 23, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Blue Chu Dau ceramic wave stripe
+      ctx.strokeStyle = 'rgba(42, 108, 122, 0.72)';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-20, -4); ctx.quadraticCurveTo(0, -11, 20, -4);
+      ctx.moveTo(-22, 4); ctx.quadraticCurveTo(0, -2, 22, 4);
+      ctx.stroke();
+      // Jar opening mouth
+      ctx.fillStyle = '#182122';
+      ctx.beginPath();
+      ctx.ellipse(-29, 0, 7, 13, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      ctx.restore();
+
+      // Filter oxygen bubbles
+      const bCount = state.lowVfx ? 5 : state.bubbles.length;
+      ctx.fillStyle = 'rgba(182, 245, 240, 0.34)';
+      for (let i = 0; i < bCount; i++) {
+        const b = state.bubbles[i];
+        if (!state.reducedMotion) {
+          b.y -= b.speed;
+          if (b.y < 0.04) { b.y = 0.92; b.x = 0.85 + (Math.random() - 0.5) * 0.06; }
+        }
+        ctx.beginPath();
+        ctx.arc(b.x * w + Math.sin(t * 2 + i) * 3, b.y * h, b.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Murky sediment overlay when water quality is low
+      if (murk > 0.15) {
+        ctx.fillStyle = `rgba(116, 126, 62, ${murk * 0.24})`;
+        ctx.fillRect(0, 0, w, h);
+      }
+
+      // Layer 0C: Food Particles
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.y += p.vy;
+        p.x += Math.sin(t * 3 + i) * 0.0003;
+        if (p.y > 0.87) p.vy = 0;
+        if (p.y < 0.08) { p.y = 0.08; p.vy = 0.00005; }
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x * w, p.y * h, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        if (Date.now() - p.born > 18000) state.particles.splice(i, 1);
+      }
+
+      // Layer 0D: Fish (Skip when simulating Empty state!)
+      if (state.simState !== 'empty') {
+        const sortedFish = [...state.fish].sort((a, b) => a.z - b.z);
+        const speedMult = state.reducedMotion ? 0.35 : 1;
+        const baseScale = w < 460 ? 0.86 : 1.08;
+
+        sortedFish.forEach((f) => {
+          // Personality-driven steering AI
+          let goalX = f.targetX;
+          let goalY = f.targetY;
+          let speed = (f.speciesId === 'vn_ca_tre' ? 0.00055 : 0.0008) * speedMult;
+
+          // Food attraction by personality!
+          if (state.particles.length > 0) {
+            const nearest = state.particles[0];
+            // Shy catfish waits if food is still near the top surface
+            const canChase = !(f.speciesId === 'vn_ca_tre' && nearest.y < 0.45);
+            if (canChase) {
+              goalX = nearest.x;
+              goalY = nearest.y;
+              speed *= (f.speciesId === 'vn_lia_thia' ? 1.8 : 1.45);
+              const distFood = Math.hypot((nearest.x - f.x) * w, (nearest.y - f.y) * h);
+              if (distFood < 26) {
+                state.particles.shift();
+                f.hunger = Math.min(100, f.hunger + nearest.food.hungerDelta);
+                f.mood = Math.min(100, f.mood + nearest.food.moodDelta);
+                f.bond = Math.min(1000, f.bond + 6);
+                f.bubble = '✦ Ngon quá!';
+                f.bubbleUntil = Date.now() + 2400;
+                f.reactUntil = Date.now() + 900;
+                if (state.selectedFishId === f.id) renderQuickDetail();
+              }
+            }
+          } else {
+            // Wandering within species depth band
+            const dGoal = Math.hypot(goalX - f.x, goalY - f.y);
+            if (dGoal < 0.04) {
+              const band = f.speciesId === 'vn_lia_thia' ? [0.22, 0.44]
+                : f.speciesId === 'vn_ca_vang' ? [0.42, 0.62] : [0.70, 0.81];
+              const maxX = (state.selectedFishId || document.getElementById('panel-care').classList.contains('open')) && !viewport.classList.contains('is-mobile') ? 0.62 : 0.84;
+              f.targetX = 0.16 + Math.random() * (maxX - 0.16);
+              f.targetY = band[0] + Math.random() * (band[1] - band[0]);
+            }
+          }
+
+          const dx = goalX - f.x;
+          const dy = goalY - f.y;
+          const len = Math.hypot(dx, dy) || 1;
+          f.vx += ((dx / len) * speed - f.vx) * 0.04;
+          f.vy += ((dy / len) * speed - f.vy) * 0.04;
+          f.x = Math.max(0.10, Math.min(0.90, f.x + f.vx));
+          f.y = Math.max(0.16, Math.min(0.84, f.y + f.vy));
+          if (Math.abs(f.vx) > 0.00005) f.facing = f.vx >= 0 ? 1 : -1;
+
+          const px = f.x * w;
+          const py = f.y * h;
+          const sc = baseScale * f.z;
+
+          // Soft 2.5D floor shadow
+          ctx.fillStyle = 'rgba(4, 14, 19, 0.28)';
+          ctx.beginPath();
+          ctx.ellipse(px, floorY + 12, 28 * sc, 5.5 * sc, 0, 0, Math.PI * 2);
+          ctx.fill();
+
+          drawFishAnatomy(ctx, f, px, py, sc, t);
+
+          // Hover minimal tag (PC) or Personality thought bubble
+          const showBubble = f.bubble && Date.now() < f.bubbleUntil;
+          const labelText = showBubble ? f.bubble : (state.hoveredFishId === f.id ? `${f.name} · ${f.personality.split(' ')[0]}` : null);
+          if (labelText && !state.zen) {
+            ctx.save();
+            ctx.font = '600 11.5px "Be Vietnam Pro", sans-serif';
+            const tw = ctx.measureText(labelText).width + 18;
+            const bx = px - tw / 2;
+            const by = py - 44 * sc;
+            ctx.fillStyle = 'rgba(9, 28, 36, 0.84)';
+            ctx.strokeStyle = 'rgba(130, 223, 208, 0.48)';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.roundRect(bx, by, tw, 24, 99);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#eefaf8';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(labelText, px, by + 12);
+            ctx.restore();
+          }
+        });
+      }
+
+      // Layer 0E: Water Ripples on click/drop
+      for (let i = state.ripples.length - 1; i >= 0; i--) {
+        const r = state.ripples[i];
+        r.radius += 1.6;
+        r.alpha -= 0.025;
+        if (r.alpha <= 0) { state.ripples.splice(i, 1); continue; }
+        ctx.strokeStyle = `rgba(155, 240, 228, ${r.alpha})`;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.ellipse(r.x, r.y, r.radius, r.radius * 0.45, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      requestAnimationFrame(renderAquarium);
+    }
+
+    // Detail preview canvas render (Static sharp portrait for Modal)
+    function renderDetailPortrait(f) {
+      const dc = document.getElementById('detail-fish-canvas');
+      const dctx = dc.getContext('2d');
+      dctx.clearRect(0, 0, dc.width, dc.height);
+      const clone = { ...f, id: '__portrait__', facing: 1 };
+      drawFishAnatomy(dctx, clone, dc.width / 2, dc.height / 2, 1.85, 1.2);
+    }
+
+    // =========================================================================
+    // CANVAS INTERACTION (Hover Fish / Click Fish / Drop Food in Water)
+    // =========================================================================
+    function hitTestFish(clientX, clientY) {
+      const rect = canvas.getBoundingClientRect();
+      const mx = clientX - rect.left;
+      const my = clientY - rect.top;
+      for (let i = state.fish.length - 1; i >= 0; i--) {
+        const f = state.fish[i];
+        const fx = f.x * rect.width;
+        const fy = f.y * rect.height;
+        if (Math.hypot(mx - fx, my - fy) < 46) return f;
+      }
+      return null;
+    }
+
+    canvas.addEventListener('mousemove', (e) => {
+      if (state.simState === 'empty') return;
+      const hit = hitTestFish(e.clientX, e.clientY);
+      state.hoveredFishId = hit ? hit.id : null;
+    });
+
+    canvas.addEventListener('click', (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const mx = e.clientX - rect.left;
+      const my = e.clientY - rect.top;
+      state.ripples.push({ x: mx, y: my, radius: 6, alpha: 0.78 });
+
+      if (state.feedMode) {
+        dropFoodAt(mx / rect.width, my / rect.height);
+        return;
+      }
+      if (state.zen || state.simState === 'empty') return;
+
+      document.getElementById('eco-popover').classList.remove('open');
+      const hit = hitTestFish(e.clientX, e.clientY);
+      if (hit) {
+        selectFish(hit.id);
+      } else {
+        closeAllPanels();
+      }
+    });
+
+    // =========================================================================
+    // UI FLOW CONTROLLERS (PC + MOBILE UNIFIED LOGIC)
+    // =========================================================================
+    function renderFoodList() {
+      const list = document.getElementById('food-list');
+      list.innerHTML = FOODS.map((fd) => `
+        <div class="food-item ${state.selectedFoodId === fd.id ? 'selected' : ''}" onclick="selectFood('${fd.id}')">
+          <div class="food-top">
+            <span class="food-name"><span style="width:9px;height:9px;border-radius:50%;background:${fd.color};display:inline-block"></span>${fd.name} <span style="font-size:10.5px;opacity:.7;font-weight:500">(${fd.cat})</span></span>
+            <span class="food-qty">×${fd.qty}</span>
+          </div>
+          <div class="food-pro">✓ ${fd.pro}</div>
+          <div class="food-con">▲ ${fd.con}</div>
+        </div>
+      `).join('');
+    }
+
+    function selectFood(id) {
+      state.selectedFoodId = id;
+      state.feedMode = true;
+      viewport.classList.add('feed-cursor');
+      const fd = FOODS.find((x) => x.id === id);
+      document.getElementById('feed-banner-text').textContent = `Chạm mặt nước để thả ${fd.name}`;
+      document.getElementById('feed-banner').classList.add('open');
+      document.getElementById('panel-care').classList.add('sheet-compact');
+      renderFoodList();
+    }
+
+    function stopFeedMode() {
+      state.feedMode = false;
+      viewport.classList.remove('feed-cursor');
+      document.getElementById('feed-banner').classList.remove('open');
+      document.getElementById('panel-care').classList.remove('sheet-compact');
+    }
+
+    function dropFoodAt(nx, ny) {
+      const fd = FOODS.find((x) => x.id === state.selectedFoodId);
+      if (!fd || fd.qty <= 0) {
+        showToast('Đã hết thức ăn này — có thể mua nhanh bằng Vàng.');
+        return;
+      }
+      fd.qty -= 1;
+      for (let k = 0; k < 3; k++) {
+        state.particles.push({
+          x: Math.max(0.12, Math.min(0.88, nx + (Math.random() - 0.5) * 0.06)),
+          y: Math.max(0.10, Math.min(0.75, ny)),
+          vy: 0.0005 + fd.buoyancy * 0.0022,
+          color: fd.color,
+          food: fd,
+          born: Date.now()
+        });
+      }
+      state.cleanliness = Math.max(25, state.cleanliness + fd.cleanDelta);
+      state.waterQuality = Math.max(30, state.waterQuality + Math.round(fd.cleanDelta * 0.6));
+      updateEcologyUI();
+      renderFoodList();
+    }
+
+    function dropFoodAtRandom() {
+      dropFoodAt(0.35 + Math.random() * 0.3, 0.22);
+      showToast('Đã rải thức ăn xuống giữa hồ!');
+    }
+
+    function selectFish(fishId) {
+      stopFeedMode();
+      document.getElementById('panel-care').classList.remove('open');
+      state.selectedFishId = fishId;
+      const f = state.fish.find((x) => x.id === fishId);
+      if (!f) return;
+      f.reactUntil = Date.now() + 700;
+      renderQuickDetail();
+      document.getElementById('panel-fish-quick').classList.add('open');
+      setNavActive('home');
+    }
+
+    function renderQuickDetail() {
+      const f = state.fish.find((x) => x.id === state.selectedFishId);
+      if (!f) return;
+      document.getElementById('qd-name').textContent = f.name;
+      document.getElementById('qd-rarity').textContent = f.rarity;
+      document.getElementById('qd-rarity').style.background = f.rarityColor;
+      document.getElementById('qd-species').textContent = `${f.speciesName} · Trưởng thành · Thế hệ F0`;
+      document.getElementById('qd-pers-title').textContent = `Tính cách: ${f.personality}`;
+      document.getElementById('qd-temp-label').textContent = `Khí chất: ${f.temperament}`;
+      document.getElementById('qd-pers-desc').textContent = f.persDesc;
+      document.getElementById('qd-health').textContent = `${f.health}%`;
+      document.getElementById('qd-bar-health').style.width = `${f.health}%`;
+      document.getElementById('qd-hunger').textContent = `${f.hunger}%`;
+      document.getElementById('qd-bar-hunger').style.width = `${f.hunger}%`;
+      document.getElementById('qd-mood').textContent = `${f.mood}%`;
+      document.getElementById('qd-bar-mood').style.width = `${f.mood}%`;
+      document.getElementById('qd-cond').textContent = `${f.condition}%`;
+      document.getElementById('qd-bar-cond').style.width = `${f.condition}%`;
+      document.getElementById('qd-bond').textContent = `${f.bond} / 1000`;
+      document.getElementById('qd-bar-bond').style.width = `${f.bond / 10}%`;
+    }
+
+    function petSelectedFish() {
+      const f = state.fish.find((x) => x.id === state.selectedFishId);
+      if (!f) return;
+      f.bond = Math.min(1000, f.bond + 12);
+      f.mood = Math.min(100, f.mood + 4);
+      f.reactUntil = Date.now() + 1200;
+      f.bubble = f.speciesId === 'vn_ca_tre' ? '◌ Ngại nhưng vui +12' : '♥ +12 Bond!';
+      f.bubbleUntil = Date.now() + 2600;
+      renderQuickDetail();
+      showToast(`${f.name} phản hồi tích cực (+12 Độ gắn kết Bond).`);
+    }
+
+    function openCarePanel(tab) {
+      document.getElementById('panel-fish-quick').classList.remove('open');
+      document.getElementById('eco-popover').classList.remove('open');
+      state.selectedFishId = null;
+      const p = document.getElementById('panel-care');
+      p.classList.add('open');
+      switchCareTab(tab);
+      setNavActive(tab === 'food' ? 'food' : 'water');
+    }
+
+    function switchCareTab(tab) {
+      ['food', 'env', 'sched'].forEach((k) => {
+        document.getElementById(`ctab-${k}`).classList.toggle('active', k === tab);
+        document.getElementById(`care-view-${k}`).style.display = k === tab ? 'flex' : 'none';
+      });
+      const p = document.getElementById('panel-care');
+      p.classList.toggle('sheet-tall', tab !== 'food');
+      if (tab === 'food') {
+        selectFood(state.selectedFoodId);
+      } else {
+        stopFeedMode();
+      }
+    }
+
+    function cleanAquarium() {
+      state.waterQuality = Math.min(100, state.waterQuality + 38);
+      state.cleanliness = Math.min(100, state.cleanliness + 42);
+      state.ecoPoints += 4;
+      document.getElementById('eco-pts-val').textContent = state.ecoPoints;
+      updateEcologyUI();
+      showToast('Đã thay nước & vệ sinh hồ! Nước trong trở lại (+4 Điểm Sinh Thái).');
+      if (state.simState === 'warn') setSimState('live');
+    }
+
+    function adjustTemp(delta) {
+      state.tempC = Math.max(20, Math.min(31, Number((state.tempC + delta).toFixed(1))));
+      document.getElementById('temp-val').textContent = `${state.tempC.toFixed(1)}°C`;
+      document.getElementById('pop-density').textContent = `3/5 cá · ${state.tempC.toFixed(1)}°C`;
+    }
+
+    function updateEcologyUI() {
+      const eco = Math.round((state.waterQuality + state.cleanliness) / 2);
+      const badge = document.getElementById('eco-badge');
+      const isWarn = eco < 65;
+      badge.className = `eco-badge ${isWarn ? 'warn' : 'ok'}`;
+      badge.textContent = isWarn ? `▲ Cần thay nước ${eco}` : `✓ Tốt ${eco}`;
+      ['pop', 'care'].forEach((p) => {
+        document.getElementById(`${p}-wq`).textContent = `${state.waterQuality}%`;
+        document.getElementById(`${p}-bar-wq`).style.width = `${state.waterQuality}%`;
+        document.getElementById(`${p}-bar-wq`).style.background = state.waterQuality < 60 ? 'var(--status-warn)' : 'var(--status-ok)';
+        document.getElementById(`${p}-clean`).textContent = `${state.cleanliness}%`;
+        document.getElementById(`${p}-bar-clean`).style.width = `${state.cleanliness}%`;
+        document.getElementById(`${p}-bar-clean`).style.background = state.cleanliness < 60 ? 'var(--status-warn)' : 'var(--brand-jade)';
+      });
+    }
+
+    function toggleEcoPopover() {
+      document.getElementById('eco-popover').classList.toggle('open');
+    }
+
+    function openFullFishDetail() {
+      const f = state.fish.find((x) => x.id === state.selectedFishId) || state.fish[0];
+      state.selectedFishId = f.id;
+      document.getElementById('fd-title').textContent = `${f.name} — ${f.speciesName}`;
+      document.getElementById('fd-rarity').textContent = `${f.rarity} · Cá bản địa`;
+      document.getElementById('fd-rarity').style.background = f.rarityColor;
+      document.getElementById('fd-rename-input').value = f.name;
+      document.getElementById('fd-p-primary').textContent = `Tính cách chính: ${f.personality}`;
+      document.getElementById('fd-p-secondary').textContent = `Phụ (40%): ${f.secondary}`;
+      document.getElementById('fd-p-effects').textContent = f.persDesc;
+      document.getElementById('fd-temp-state').textContent = f.temperament;
+      renderDetailPortrait(f);
+      document.getElementById('modal-full-detail').classList.add('open');
+    }
+    function closeFullFishDetail() { document.getElementById('modal-full-detail').classList.remove('open'); }
+
+    function switchDetailTab(key, btn) {
+      document.querySelectorAll('.c-tab').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+      ['personality', 'genes', 'story'].forEach((k) => {
+        document.getElementById(`fd-tab-${k}`).style.display = k === key ? 'flex' : 'none';
+      });
+    }
+
+    function saveFishNickname() {
+      const f = state.fish.find((x) => x.id === state.selectedFishId);
+      const v = document.getElementById('fd-rename-input').value.trim();
+      if (!v) return;
+      f.name = v;
+      document.getElementById('fd-title').textContent = `${f.name} — ${f.speciesName}`;
+      renderQuickDetail();
+      showToast(`Đã đổi biệt danh thành "${v}".`);
+    }
+
+    function openSettings() {
+      closeAllPanels();
+      document.getElementById('modal-settings').classList.add('open');
+      setNavActive('settings');
+    }
+    function closeSettings() {
+      document.getElementById('modal-settings').classList.remove('open');
+      setNavActive('home');
+    }
+    function openLogoutConfirm() { document.getElementById('modal-confirm').classList.add('open'); }
+    function closeLogoutConfirm() { document.getElementById('modal-confirm').classList.remove('open'); }
+
+    function toggleReducedMotion() {
+      state.reducedMotion = !state.reducedMotion;
+      viewport.classList.toggle('reduced-motion', state.reducedMotion);
+      document.getElementById('sw-motion').classList.toggle('on', state.reducedMotion);
+      showToast(state.reducedMotion ? 'Đã bật Chế độ Giảm chuyển động.' : 'Đã tắt Giảm chuyển động.');
+    }
+    function toggleLowVfx() {
+      state.lowVfx = !state.lowVfx;
+      viewport.classList.toggle('low-vfx', state.lowVfx);
+      document.getElementById('sw-vfx').classList.toggle('on', state.lowVfx);
+      showToast(state.lowVfx ? 'Đã tắt hiệu ứng nặng (Tối ưu 60 FPS).' : 'Đã bật hiệu ứng ánh sáng 2.5D.');
+    }
+    function toggleRailExpand() { document.getElementById('pc-rail').classList.toggle('expanded'); }
+    function toggleZenMode() {
+      state.zen = !state.zen;
+      if (state.zen) { stopFeedMode(); document.getElementById('eco-popover').classList.remove('open'); }
+      viewport.classList.toggle('zen-active', state.zen);
+    }
+
+    function closeAllPanels() {
+      stopFeedMode();
+      state.selectedFishId = null;
+      document.getElementById('panel-fish-quick').classList.remove('open');
+      document.getElementById('panel-care').classList.remove('open');
+      document.getElementById('eco-popover').classList.remove('open');
+      document.getElementById('modal-full-detail').classList.remove('open');
+      document.getElementById('modal-settings').classList.remove('open');
+      setNavActive('home');
+    }
+
+    function setNavActive(id) {
+      document.getElementById('nav-home').classList.toggle('active', id === 'home');
+      document.getElementById('nav-care').classList.toggle('active', id === 'food' || id === 'water');
+      document.getElementById('nav-settings').classList.toggle('active', id === 'settings');
+      document.getElementById('mnav-home').classList.toggle('active', id === 'home');
+      document.getElementById('mnav-food').classList.toggle('active', id === 'food');
+      document.getElementById('mnav-water').classList.toggle('active', id === 'water');
+      document.getElementById('mnav-settings').classList.toggle('active', id === 'settings');
+    }
+
+    function setDeviceMode(mode) {
+      state.device = mode;
+      viewport.classList.remove('mode-mobile', 'mode-mobile-sm', 'mode-tablet', 'is-mobile');
+      if (mode === 'mobile') viewport.classList.add('mode-mobile', 'is-mobile');
+      if (mode === 'mobile-sm') viewport.classList.add('mode-mobile-sm', 'is-mobile');
+      if (mode === 'tablet') viewport.classList.add('mode-tablet');
+      document.getElementById('tank-name-label').textContent = (mode === 'mobile' || mode === 'mobile-sm') ? 'Hồ Gốm 40L' : 'Hồ Gốm Chu Đậu · 40L';
+      document.querySelectorAll('[data-device]').forEach((b) => b.classList.toggle('active', b.dataset.device === mode));
+      setTimeout(resizeCanvas, 280);
+      resizeCanvas();
+    }
+
+    function setSimState(sim) {
+      state.simState = sim;
+      document.querySelectorAll('[data-sim]').forEach((b) => b.classList.toggle('active', b.dataset.sim === sim));
+      document.getElementById('overlay-loading').classList.toggle('open', sim === 'loading');
+      document.getElementById('overlay-empty').classList.toggle('open', sim === 'empty');
+      document.getElementById('overlay-error').classList.toggle('open', sim === 'error');
+      if (sim === 'warn') {
+        state.waterQuality = 48;
+        state.cleanliness = 44;
+      } else if (sim === 'live') {
+        state.waterQuality = 92;
+        state.cleanliness = 89;
+      }
+      updateEcologyUI();
+    }
+
+    function triggerTraitUnlock() {
+      const r = document.getElementById('unlock-ribbon');
+      r.classList.add('open');
+      setTimeout(() => r.classList.remove('open'), 4000);
+    }
+
+    function showToast(msg) {
+      const stack = document.getElementById('toast-stack');
+      const el = document.createElement('div');
+      el.className = 'toast-item';
+      el.textContent = `✓ ${msg}`;
+      stack.appendChild(el);
+      while (stack.children.length > 2) stack.firstChild.remove();
+      setTimeout(() => el.remove(), 3400);
+    }
+
+    // Keyboard shortcuts (PC)
+    window.addEventListener('keydown', (e) => {
+      if (e.target.tagName === 'INPUT') return;
+      const k = e.key.toLowerCase();
+      if (k === 'z') toggleZenMode();
+      if (k === 'f') openCarePanel('food');
+      if (k === 'c') openCarePanel('env');
+      if (k === 's') openSettings();
+      if (k === 'escape') { if (state.zen) toggleZenMode(); else closeAllPanels(); }
+    });
+
+    // URL Parameter Hooks for Clean Mockup Captures & Deep Linking
+    function applyQueryParams() {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('chrome') === '0') document.body.classList.add('hide-chrome');
+      const dev = params.get('device');
+      if (dev) setDeviceMode(dev);
+      const sim = params.get('sim');
+      if (sim) setSimState(sim);
+      const panel = params.get('panel');
+      if (panel === 'quick') selectFish('f1');
+      if (panel === 'detail') { selectFish('f1'); openFullFishDetail(); }
+      if (panel === 'care') openCarePanel('food');
+      if (panel === 'env') openCarePanel('env');
+      if (panel === 'zen') toggleZenMode();
+    }
+
+    renderFoodList();
+    updateEcologyUI();
+    resizeCanvas();
+    applyQueryParams();
+    renderAquarium(performance.now());
+  </script>
+</body>
+</html>

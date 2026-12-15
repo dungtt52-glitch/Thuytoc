@@ -1,0 +1,27 @@
+{
+  "name": "thuy-toc-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "THỦY TỘC – Huyền Thoại Cá Việt (Aquarium Simulator + Collection RPG)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "build:packages": "npm run build -w @thuytoc/shared-types && npm run build -w @thuytoc/game-data && npm run build -w @thuytoc/game-core",
+    "build": "npm run build:packages && npm run build -w @thuytoc/api && npm run build -w @thuytoc/web",
+    "dev:api": "npm run dev -w @thuytoc/api",
+    "dev:web": "npm run dev -w @thuytoc/web",
+    "test:core": "npm run test -w @thuytoc/game-core",
+    "test:api": "npm run test -w @thuytoc/api",
+    "test": "npm run test:core && npm run test:api",
+    "db:generate": "npm run db:generate -w @thuytoc/api",
+    "db:migrate": "npm run db:migrate -w @thuytoc/api",
+    "db:seed": "npm run db:seed -w @thuytoc/api",
+    "infra:up": "docker compose -f infra/docker-compose.yml up -d",
+    "infra:down": "docker compose -f infra/docker-compose.yml down"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

@@ -1,0 +1,102 @@
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, UseGuards } from '@nestjs/common';
+import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { AuthUserPayload, CurrentUser, JwtAuthGuard } from '../../common/auth.guard';
+import { FishService } from './fish.service';
+
+class RenameFishDto {
+  @IsString()
+  @MinLength(1, { message: 'Biệt danh không được để trống.' })
+  @MaxLength(20, { message: 'Biệt danh tối đa 20 ký tự.' })
+  nickname: string;
+}
+
+class EquipRelicDto {
+  @IsOptional()
+  @IsString()
+  relicCode?: string | null;
+}
+
+@Controller()
+export class FishController {
+  constructor(private readonly fishService: FishService) {}
+
+  @Get('species')
+  listSpecies() {
+    return this.fishService.listSpecies();
+  }
+
+  @Get('fish')
+  @UseGuards(JwtAuthGuard)
+  listMyFish(@CurrentUser() user: AuthUserPayload) {
+    return this.fishService.listOwnedFish(user.sub);
+  }
+
+  @Get('fish/codex')
+  @UseGuards(JwtAuthGuard)
+  getCodex(@CurrentUser() user: AuthUserPayload) {
+    return this.fishService.getCodex(user.sub);
+  }
+
+  @Post('fish/codex/claim/:milestoneCode')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(200)
+  claimCodexMilestone(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('milestoneCode') milestoneCode: string,
+  ) {
+    return this.fishService.claimCodexMilestone(user.sub, milestoneCode);
+  }
+
+  @Get('relics')
+  @UseGuards(JwtAuthGuard)
+  listRelics(@CurrentUser() user: AuthUserPayload) {
+    return this.fishService.listRelics(user.sub);
+  }
+
+  @Get('fish/:fishId')
+  @UseGuards(JwtAuthGuard)
+  getFish(@CurrentUser() user: AuthUserPayload, @Param('fishId') fishId: string) {
+    return this.fishService.getFishDetail(user.sub, fishId);
+  }
+
+  @Get('fish/:fishId/pedigree')
+  @UseGuards(JwtAuthGuard)
+  getPedigree(@CurrentUser() user: AuthUserPayload, @Param('fishId') fishId: string) {
+    return this.fishService.getPedigree(user.sub, fishId);
+  }
+
+  @Patch('fish/:fishId/nickname')
+  @UseGuards(JwtAuthGuard)
+  renameFish(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('fishId') fishId: string,
+    @Body() dto: RenameFishDto,
+  ) {
+    return this.fishService.renameFish(user.sub, fishId, dto.nickname);
+  }
+
+  @Post('fish/:fishId/relic/buy-equip')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(200)
+  buyAndEquipRelic(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('fishId') fishId: string,
+    @Body() dto: EquipRelicDto,
+  ) {
+    return this.fishService.buyAndEquipRelic(user.sub, fishId, dto.relicCode ?? null);
+  }
+
+  @Post('fish/:fishId/train')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(200)
+  trainFish(@CurrentUser() user: AuthUserPayload, @Param('fishId') fishId: string) {
+    return this.fishService.trainFish(user.sub, fishId);
+  }
+
+  @Post('fish/:fishId/release')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(200)
+  releaseFish(@CurrentUser() user: AuthUserPayload, @Param('fishId') fishId: string) {
+    return this.fishService.releaseFish(user.sub, fishId);
+  }
+}
