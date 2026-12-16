@@ -177,6 +177,15 @@ class ThuyTocAudioEngine {
       this.playTone(740, 'triangle', 0.036, 0.085 * this.volume, 410);
     }
   }
+
+  /**
+   * Crisp metallic plant-pruning shears snip sound
+   */
+  playShearSnip(): void {
+    this.startAmbientBgm();
+    this.playTone(1650, 'triangle', 0.055, 0.095 * this.volume, 920);
+    this.playTone(2300, 'sine', 0.04, 0.06 * this.volume, 1400, 0.015);
+  }
 }
 
 export const soundEngine = new ThuyTocAudioEngine();

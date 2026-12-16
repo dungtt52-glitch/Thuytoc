@@ -165,7 +165,7 @@ export function CollectionModal({
   }, [fishes, locationFilter, rarityFilter, speciesFilter]);
 
   const isEligibleForRelease = (f: FishDto): boolean =>
-    !f.inAquariumId && f.lockState === LockState.FREE;
+    !f.inAquariumId && f.lockState === LockState.FREE && !f.isFavorite;
 
   // Evaluate smart threshold rule + exact per-fish skip reason so NOTHING is mysterious!
   const ruleEvaluation = useMemo(() => {
@@ -177,6 +177,7 @@ export function CollectionModal({
 
     const matchedIds: string[] = [];
     const skipReasonMap = new Map<string, string>();
+    let skippedFavorite = 0;
     let skippedHuyenQuang = 0;
     let skippedRelic = 0;
     let skippedBred = 0;
@@ -195,6 +196,11 @@ export function CollectionModal({
       if (f.inAquariumId) {
         skippedInTank += 1;
         skipReasonMap.set(f.fishId, 'Đang trong hồ');
+        continue;
+      }
+      if (f.isFavorite) {
+        skippedFavorite += 1;
+        skipReasonMap.set(f.fishId, '⭐ Khóa Yêu thích');
         continue;
       }
       if (f.lockState !== LockState.FREE) {
@@ -231,6 +237,7 @@ export function CollectionModal({
     return {
       matchedIds,
       skipReasonMap,
+      skippedFavorite,
       skippedHuyenQuang,
       skippedRelic,
       skippedBred,
@@ -315,9 +322,11 @@ export function CollectionModal({
       onToast(
         'info',
         'Không thể chọn cá này',
-        fish.inAquariumId
-          ? 'Cá đang bơi trong hồ — hãy bấm "Cất kho" trước nếu muốn phóng sinh.'
-          : `Cá đang bị khóa (${fish.lockState}).`,
+        fish.isFavorite
+          ? 'Cá đang khóa ⭐ Yêu thích — mở Hồ sơ cá để gỡ khóa nếu muốn phóng sinh.'
+          : fish.inAquariumId
+            ? 'Cá đang bơi trong hồ — hãy bấm "Cất kho" trước nếu muốn phóng sinh.'
+            : `Cá đang bị khóa (${fish.lockState}).`,
       );
       return;
     }
@@ -427,6 +436,7 @@ export function CollectionModal({
     : null;
 
   const skippedNotes: string[] = [];
+  if (ruleEvaluation.skippedFavorite > 0) skippedNotes.push(`${ruleEvaluation.skippedFavorite} ⭐ Yêu thích`);
   if (ruleEvaluation.skippedHuyenQuang > 0) skippedNotes.push(`${ruleEvaluation.skippedHuyenQuang} ✦ Huyền Quang`);
   if (ruleEvaluation.skippedRelic > 0) skippedNotes.push(`${ruleEvaluation.skippedRelic} gắn Thủy Bảo`);
   if (ruleEvaluation.skippedBred > 0) skippedNotes.push(`${ruleEvaluation.skippedBred} lai tạo F1+`);
@@ -787,6 +797,16 @@ export function CollectionModal({
                         )}
                         <RarityBadge rarity={fish.rarity} />
                         <span style={{ fontSize: 11, fontWeight: 700, color: '#1b6f5c' }}>Lv.{fish.level}</span>
+                        {(fish.awakeningStars ?? 0) > 0 && (
+                          <span style={{ fontSize: 11, fontWeight: 800, color: '#b76a0b' }}>
+                            ★{fish.awakeningStars}
+                          </span>
+                        )}
+                        {fish.isFavorite && (
+                          <span style={{ fontSize: 11 }} title="Đang khóa Yêu thích">
+                            ⭐
+                          </span>
+                        )}
                         {fish.isHuyenQuang && (
                           <span
                             style={{ fontSize: 11, color: '#b7801f', fontWeight: 700 }}
@@ -923,7 +943,7 @@ export function CollectionModal({
                             </span>
                           </button>
 
-                          {!inAnyTank && fish.lockState === LockState.FREE && fishes.length > 1 && (
+                          {!inAnyTank && fish.lockState === LockState.FREE && !fish.isFavorite && fishes.length > 1 && (
                             <button
                               type="button"
                               className="btn btn-ghost-light btn-sm"

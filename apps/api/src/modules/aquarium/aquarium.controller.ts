@@ -19,6 +19,7 @@ import {
   UnlockAquariumDto,
   UpdateDecorLayoutDto,
   UpdateEnvironmentDto,
+  UpdateEquipmentDto,
   UpdateFeedingSchedulesDto,
 } from './aquarium.dto';
 import { AquariumService } from './aquarium.service';
@@ -78,6 +79,16 @@ export class AquariumController {
     @Body() dto: ManualCleanDto,
   ) {
     return this.aquariumService.manualCleanAquarium(user.sub, aquariumId, dto);
+  }
+
+  @Post(':aquariumId/equipment')
+  @HttpCode(200)
+  updateEquipment(
+    @CurrentUser() user: AuthUserPayload,
+    @Param('aquariumId') aquariumId: string,
+    @Body() dto: UpdateEquipmentDto,
+  ) {
+    return this.aquariumService.updateAquariumEquipment(user.sub, aquariumId, dto);
   }
 
   @Patch(':aquariumId/environment')

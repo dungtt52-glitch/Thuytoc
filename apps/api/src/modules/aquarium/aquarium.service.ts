@@ -6,6 +6,8 @@ import {
 } from '@nestjs/common';
 import {
   AquariumDetailDto,
+  AquariumEquipmentDto,
+  AquariumLedMode,
   LifeStage,
   OfflineCatchupSummary,
   PersonalityId,
@@ -28,6 +30,7 @@ import {
   DECOR_CATALOG,
   DECOR_CATALOG_MAP,
   HIDDEN_TRAIT_MAP,
+  TANK_EQUIPMENT_UPGRADE_COSTS,
 } from '@thuytoc/game-data';
 import { PrismaService } from '../../common/prisma.service';
 import { RedisLockService } from '../../common/redis-lock.service';
@@ -40,6 +43,7 @@ import {
   UnlockAquariumDto,
   UpdateDecorLayoutDto,
   UpdateEnvironmentDto,
+  UpdateEquipmentDto,
   UpdateFeedingSchedulesDto,
 } from './aquarium.dto';
 
@@ -553,8 +557,10 @@ export class AquariumService {
         throw new ForbiddenException({ code: 'AQUARIUM_FORBIDDEN', message: 'Bạn không sở hữu hồ này.' });
       }
 
-      const cleanDelta = dto.tool === 'SIPHON' ? units * 4 : units * 2;
-      const wqDelta = dto.tool === 'SCRAPER' ? units * 4 : units * 2;
+      const cleanDelta =
+        dto.tool === 'SIPHON' ? units * 4 : dto.tool === 'SHEARS' ? units * 3 : units * 2;
+      const wqDelta =
+        dto.tool === 'SCRAPER' ? units * 4 : dto.tool === 'SHEARS' ? units * 2 : units * 2;
       const nextClean = Math.min(100, aq.environment.cleanliness + cleanDelta);
       const nextWq = Math.min(100, aq.environment.waterQuality + wqDelta);
       cleanlinessGained = Math.max(0, nextClean - aq.environment.cleanliness);
@@ -1195,6 +1201,127 @@ export class AquariumService {
     return this.loadAquariumDto(ownerId, aquariumId);
   }
 
+  private async loadEquipmentForAquarium(ownerId: string, aquariumId: string): Promise<AquariumEquipmentDto> {
+    const rows = await this.prisma.inventory.findMany({
+      where: {
+        userId: ownerId,
+        itemType: 'TANK_GEAR',
+        itemCode: { startsWith: `${aquariumId}:` },
+      },
+    });
+    const map = new Map(rows.map((r) => [r.itemCode, r.quantity]));
+    const ledIdx = map.get(`${aquariumId}:led`) ?? 1; // Default NATURAL soft daylight!
+    const ledModes: AquariumLedMode[] = ['OFF', 'NATURAL', 'LOTUS_PINK', 'MOON_CYAN'];
+    return {
+      airStoneLevel: Math.max(0, Math.min(3, map.get(`${aquariumId}:airStone`) ?? 0)),
+      waterfallLevel: Math.max(0, Math.min(3, map.get(`${aquariumId}:waterfall`) ?? 0)),
+      ledMode: ledModes[Math.max(0, Math.min(3, ledIdx))] ?? 'NATURAL',
+    };
+  }
+
+  /**
+   * Phase 7 (Pack 2): Nâng cấp & điều khiển thiết bị bể 2.5D hiển thị trực tiếp (Sục khí Oxy, Lọc Thác, Đèn LED quang phổ)
+   */
+  async updateAquariumEquipment(ownerId: string, aquariumId: string, dto: UpdateEquipmentDto) {
+    const ledModeToIdx: Record<AquariumLedMode, number> = {
+      OFF: 0,
+      NATURAL: 1,
+      LOTUS_PINK: 2,
+      MOON_CYAN: 3,
+    };
+
+    const wallet = await this.prisma.$transaction(async (tx) => {
+      const aq = await tx.aquarium.findUnique({
+        where: { id: aquariumId },
+        include: { environment: true },
+      });
+      if (!aq || aq.deletedAt || !aq.environment) {
+        throw new NotFoundException({ code: 'AQUARIUM_NOT_FOUND', message: 'Không tìm thấy hồ cá.' });
+      }
+      if (aq.ownerId !== ownerId) {
+        throw new ForbiddenException({ code: 'AQUARIUM_FORBIDDEN', message: 'Bạn không sở hữu hồ này.' });
+      }
+
+      const [wRow] = await tx.$queryRaw<
+        Array<{ gold: bigint; jade: bigint; gacha_tickets: number; prestige_points: number; ecology_points: number }>
+      >`SELECT gold, jade, gacha_tickets, prestige_points, ecology_points FROM player_wallets WHERE user_id = ${ownerId}::uuid FOR UPDATE`;
+
+      let nextGold = Number(wRow.gold);
+
+      if (dto.action === 'SET_LED') {
+        const mode: AquariumLedMode = dto.ledMode ?? 'NATURAL';
+        const key = `${aquariumId}:led`;
+        await tx.inventory.upsert({
+          where: { userId_itemType_itemCode: { userId: ownerId, itemType: 'TANK_GEAR', itemCode: key } },
+          update: { quantity: ledModeToIdx[mode] },
+          create: { userId: ownerId, itemType: 'TANK_GEAR', itemCode: key, quantity: ledModeToIdx[mode] },
+        });
+      } else {
+        const isAir = dto.action === 'UPGRADE_AIRSTONE';
+        const key = isAir ? `${aquariumId}:airStone` : `${aquariumId}:waterfall`;
+        const cur = await tx.inventory.findUnique({
+          where: { userId_itemType_itemCode: { userId: ownerId, itemType: 'TANK_GEAR', itemCode: key } },
+        });
+        const curLv = cur?.quantity ?? 0;
+        if (curLv >= 3) {
+          throw new BadRequestException({
+            code: 'EQUIPMENT_MAX_LEVEL',
+            message: `${isAir ? 'Máy sục khí Oxy' : 'Lọc thác gốm Việt'} đã đạt Cấp 3 tối đa!`,
+          });
+        }
+        const nextLv = curLv + 1;
+        const costGold = isAir
+          ? TANK_EQUIPMENT_UPGRADE_COSTS.airStone[nextLv]
+          : TANK_EQUIPMENT_UPGRADE_COSTS.waterfall[nextLv];
+        if (nextGold < costGold) {
+          throw new BadRequestException({
+            code: 'INSUFFICIENT_GOLD',
+            message: `Cần ${costGold} Vàng để nâng cấp thiết bị lên Cấp ${nextLv}.`,
+          });
+        }
+        nextGold -= costGold;
+        await tx.playerWallet.update({
+          where: { userId: ownerId },
+          data: { gold: BigInt(nextGold), version: { increment: 1 } },
+        });
+        await tx.inventory.upsert({
+          where: { userId_itemType_itemCode: { userId: ownerId, itemType: 'TANK_GEAR', itemCode: key } },
+          update: { quantity: nextLv },
+          create: { userId: ownerId, itemType: 'TANK_GEAR', itemCode: key, quantity: nextLv },
+        });
+        await tx.aquariumEnvironment.update({
+          where: { aquariumId },
+          data: {
+            waterQuality: Math.min(100, aq.environment.waterQuality + 8),
+            ecologyScore: Math.min(100, aq.environment.ecologyScore + 4),
+          },
+        });
+        await tx.currencyTransaction.create({
+          data: {
+            userId: ownerId,
+            currencyType: 'GOLD',
+            amountDelta: BigInt(-costGold),
+            balanceAfter: BigInt(nextGold),
+            reasonCode: isAir ? 'UPGRADE_AIRSTONE' : 'UPGRADE_WATERFALL',
+            refId: `${aquariumId}:lv${nextLv}`,
+            idempotencyKey: `equip:${key}:${nextLv}:${Date.now()}`,
+          },
+        });
+      }
+
+      return {
+        gold: nextGold,
+        jade: Number(wRow.jade),
+        gachaTickets: wRow.gacha_tickets,
+        prestigePoints: wRow.prestige_points,
+        ecologyPoints: wRow.ecology_points,
+      };
+    });
+
+    const aquarium = await this.loadAquariumDto(ownerId, aquariumId);
+    return { aquarium, wallet };
+  }
+
   private async loadAquariumDto(ownerId: string, aquariumId: string): Promise<AquariumDetailDto> {
     const aq = await this.prisma.aquarium.findUnique({
       where: { id: aquariumId },
@@ -1219,7 +1346,10 @@ export class AquariumService {
       throw new ForbiddenException({ code: 'AQUARIUM_FORBIDDEN', message: 'Không có quyền truy cập hồ.' });
     }
 
-    const fishDtos = aq.fishPlacements.map((fp) => mapFishToDto(fp.fish));
+    const [fishDtos, equipment] = await Promise.all([
+      Promise.resolve(aq.fishPlacements.map((fp) => mapFishToDto(fp.fish))),
+      this.loadEquipmentForAquarium(ownerId, aquariumId),
+    ]);
     const densityRatio = computeDensityRatio(
       aq.fishPlacements.map((fp) => ({
         fishId: fp.fish.fishId,
@@ -1260,6 +1390,7 @@ export class AquariumService {
         densityRatio,
         plants: (aq.environment.plantsJson as AquariumDetailDto['environment']['plants']) || [],
         decor: (aq.environment.decorJson as AquariumDetailDto['environment']['decor']) || [],
+        equipment,
         lastSimulatedAt: aq.environment.lastSimulatedAt.toISOString(),
       },
       fish: fishDtos,

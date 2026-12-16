@@ -10,7 +10,7 @@ import {
 import { HIDDEN_TRAIT_MAP, PERSONALITY_MAP } from '@thuytoc/game-data';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function mapFishToDto(record: any): FishDto {
+export function mapFishToDto(record: any, relicLevelMap?: Record<string, number>): FishDto {
   const primaryId = (record.personality?.primaryPersonalityId ?? PersonalityId.CALM) as PersonalityId;
   const secondaryId = (record.personality?.secondaryPersonalityId ?? PersonalityId.CURIOUS) as PersonalityId;
   const primaryCfg = PERSONALITY_MAP[primaryId];
@@ -22,6 +22,14 @@ export function mapFishToDto(record: any): FishDto {
   const hiddenProgress = record.personality?.hiddenTraitUnlocked
     ? 100
     : Math.min(99, Math.round((interactions / reqInt) * 100));
+
+  const skillMeta = (record.genetics?.skillGene as {
+    equippedRelicCode?: string | null;
+    awakeningStars?: number;
+    isFavorite?: boolean;
+  } | null) ?? null;
+  const equippedRelicCode = skillMeta?.equippedRelicCode ?? null;
+  const relicLevel = equippedRelicCode ? (relicLevelMap?.[equippedRelicCode] ?? 0) : 0;
 
   const genetics: FishGeneticsDto = {
     colorGene: record.genetics?.colorGene,
@@ -88,7 +96,10 @@ export function mapFishToDto(record: any): FishDto {
     },
     genetics,
     inAquariumId: record.aquariumPlacement?.aquariumId ?? null,
-    equippedRelicCode: (record.genetics?.skillGene as { equippedRelicCode?: string } | null)?.equippedRelicCode ?? null,
+    equippedRelicCode,
+    relicLevel,
+    awakeningStars: Number(skillMeta?.awakeningStars ?? 0),
+    isFavorite: Boolean(skillMeta?.isFavorite),
     isHuyenQuang: Boolean(
       (record.genetics?.patternGene as { isHuyenQuang?: boolean; mutation?: string | null } | null)?.isHuyenQuang ||
         String((record.genetics?.patternGene as { mutation?: string | null } | null)?.mutation ?? '').includes(

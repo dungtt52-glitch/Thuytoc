@@ -15,9 +15,18 @@ import {
   PersonalityId,
   Rarity,
 } from '@thuytoc/shared-types';
-import { getSpeciesById, PERSONALITY_MAP, RELIC_MAP, xpRequiredForNextLevel } from '@thuytoc/game-data';
+import {
+  getAwakeningMultipliers,
+  getRelicEffectiveBonuses,
+  getSpeciesById,
+  MAX_RELIC_LEVEL,
+  PERSONALITY_MAP,
+  xpRequiredForNextLevel,
+} from '@thuytoc/game-data';
 import {
   buildEnemySnapshotsFromStage,
+  CAMPAIGN_CHAPTERS,
+  CAMPAIGN_STAGE_MAP,
   computeEloDelta,
   PVE_STAGE_MAP,
   PVE_STAGES,
@@ -36,27 +45,35 @@ export class BattleService {
 
   async listArenaOverview(userId: string) {
     // Load real registered players with fish as PvP/Ranked opponents (excluding current player)
-    const opponents = await this.prisma.user.findMany({
-      where: {
-        id: { not: userId },
-        deletedAt: null,
-        ownedFish: { some: { deletedAt: null } },
-      },
-      include: {
-        profile: true,
-        ownedFish: {
-          where: { deletedAt: null },
-          include: { species: true, stats: true, genetics: true, personality: true },
-          take: 3,
-          orderBy: { createdAt: 'asc' },
+    const [opponents, clearedRows] = await Promise.all([
+      this.prisma.user.findMany({
+        where: {
+          id: { not: userId },
+          deletedAt: null,
+          ownedFish: { some: { deletedAt: null } },
         },
-      },
-      take: 12,
-      orderBy: { createdAt: 'desc' },
-    });
+        include: {
+          profile: true,
+          ownedFish: {
+            where: { deletedAt: null },
+            include: { species: true, stats: true, genetics: true, personality: true },
+            take: 3,
+            orderBy: { createdAt: 'asc' },
+          },
+        },
+        take: 12,
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.prisma.inventory.findMany({
+        where: { userId, itemType: 'CAMPAIGN_CLEAR' },
+        select: { itemCode: true },
+      }),
+    ]);
 
     return {
       stages: PVE_STAGES,
+      campaignChapters: CAMPAIGN_CHAPTERS,
+      clearedStageCodes: clearedRows.map((r) => r.itemCode),
       pvpOpponents: opponents
         .filter((o) => o.profile && o.ownedFish.length > 0)
         .map((o) => ({
@@ -122,9 +139,17 @@ export class BattleService {
         }
       }
 
+      // Load player's Relic Enhancement levels (+0..+10) for authentic combat scaling
+      const relicLvRows = await this.prisma.inventory.findMany({
+        where: { userId, itemType: 'RELIC_LEVEL' },
+      });
+      const myRelicLevels = Object.fromEntries(
+        relicLvRows.map((r) => [r.itemCode, Math.min(MAX_RELIC_LEVEL, r.quantity)]),
+      );
+
       // Preserve player's chosen slot ordering
       const orderedMyFish = uniqueIds.map((id) => myFishRecords.find((f) => f.fishId === id)!);
-      const teamA = orderedMyFish.map((f, idx) => this.buildCombatantFromRecord(f, 'A', idx));
+      const teamA = orderedMyFish.map((f, idx) => this.buildCombatantFromRecord(f, 'A', idx, myRelicLevels));
 
       // Build Team B depending on mode
       let teamB: BattleCombatantSnapshot[] = [];
@@ -249,6 +274,35 @@ export class BattleService {
           };
 
       const persisted = await this.prisma.$transaction(async (tx) => {
+        // Check & award Campaign 50-Stage First-Clear Bonus atomically!
+        let firstClearBonus: { gold: number; jade: number; gachaTickets: number } | null = null;
+        const campaignStage = dto.stageCode ? CAMPAIGN_STAGE_MAP[dto.stageCode] : undefined;
+        if (playerWon && campaignStage) {
+          const alreadyCleared = await tx.inventory.findUnique({
+            where: {
+              userId_itemType_itemCode: {
+                userId,
+                itemType: 'CAMPAIGN_CLEAR',
+                itemCode: campaignStage.code,
+              },
+            },
+          });
+          if (!alreadyCleared) {
+            await tx.inventory.create({
+              data: {
+                userId,
+                itemType: 'CAMPAIGN_CLEAR',
+                itemCode: campaignStage.code,
+                quantity: 1,
+              },
+            });
+            firstClearBonus = { ...campaignStage.firstClearBonus };
+            rewards.gold += firstClearBonus.gold;
+            rewards.jade += firstClearBonus.jade;
+            rewards.gachaTickets += firstClearBonus.gachaTickets;
+          }
+        }
+
         const match = await tx.battleMatch.create({
           data: {
             mode: dto.mode,
@@ -264,6 +318,7 @@ export class BattleService {
               durationSec: sim.durationSec,
               teamA: sim.teamA,
               teamB: sim.teamB,
+              activeSynergiesA: sim.activeSynergiesA,
             } as object,
             rewardsJson: rewards as object,
             eloDeltaJson: { playerEloDelta: eloDelta } as object,
@@ -397,7 +452,7 @@ export class BattleService {
           }
         }
 
-        return { match, wallet, newElo };
+        return { match, wallet, newElo, firstClearBonus };
       });
 
       const result: BattleMatchResultDto = {
@@ -412,6 +467,8 @@ export class BattleService {
         battleSeed: String(battleSeed),
         teamA: sim.teamA,
         teamB: sim.teamB,
+        activeSynergiesA: sim.activeSynergiesA,
+        firstClearBonus: persisted.firstClearBonus,
         events: sim.events,
         rewards,
         wallet: {
@@ -503,14 +560,26 @@ export class BattleService {
   }
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  private buildCombatantFromRecord(rec: any, side: 'A' | 'B', slot: number): BattleCombatantSnapshot {
+  private buildCombatantFromRecord(
+    rec: any,
+    side: 'A' | 'B',
+    slot: number,
+    relicLevelMap?: Record<string, number>,
+  ): BattleCombatantSnapshot {
     const sp = getSpeciesById(rec.speciesId);
     const pId = (rec.personality?.primaryPersonalityId ?? PersonalityId.CALM) as PersonalityId;
     const pCfg = PERSONALITY_MAP[pId];
     const condFactor = 0.88 + (Math.min(100, rec.condition) / 100) * 0.16;
     const bondBonus = 1 + Math.min(0.12, (rec.bond / 1000) * 0.12);
-    const relicCode = (rec.genetics?.skillGene as { equippedRelicCode?: string } | null)?.equippedRelicCode;
-    const relic = relicCode ? RELIC_MAP[relicCode] : null;
+    const skillMeta = (rec.genetics?.skillGene as {
+      equippedRelicCode?: string | null;
+      awakeningStars?: number;
+    } | null) ?? null;
+    const relicCode = skillMeta?.equippedRelicCode ?? null;
+    const relicLv = relicCode ? (relicLevelMap?.[relicCode] ?? 0) : 0;
+    const relic = relicCode ? getRelicEffectiveBonuses(relicCode, relicLv) : null;
+    const awakeningStars = Number(skillMeta?.awakeningStars ?? 0);
+    const awkMult = getAwakeningMultipliers(awakeningStars);
 
     return {
       unitId: `${side}_${slot}`,
@@ -530,9 +599,14 @@ export class BattleService {
       atk: Math.round((rec.stats?.atk ?? sp.baseStats.atk) * condFactor * bondBonus * (1 + (relic?.atkPct ?? 0) / 100)),
       def: Math.round((rec.stats?.def ?? sp.baseStats.def) * condFactor * (1 + (relic?.defPct ?? 0) / 100)),
       spd: Math.round((rec.stats?.spd ?? sp.baseStats.spd) * (0.95 + (rec.mood / 100) * 0.08) * (1 + (relic?.spdPct ?? 0) / 100)),
-      crit: Math.min(60, (rec.stats?.crit ?? sp.baseStats.crit) + (relic?.critAdd ?? 0)),
-      res: Math.min(65, (rec.stats?.res ?? sp.baseStats.res) + (relic?.resAdd ?? 0)),
-      equippedRelicCode: relicCode ?? null,
+      crit: Math.min(72, (rec.stats?.crit ?? sp.baseStats.crit) + (relic?.critAdd ?? 0)),
+      res: Math.min(72, (rec.stats?.res ?? sp.baseStats.res) + (relic?.resAdd ?? 0)),
+      equippedRelicCode: relicCode,
+      relicLevel: relicLv,
+      awakeningStars,
+      lifestealPct: relic?.lifestealPct ?? 0,
+      startShieldPct: relic?.startShieldPct ?? 0,
+      skillDmgBonusPct: awkMult.skillDmgBonusPct + (relic?.skillDmgBonusPct ?? 0),
       isHuyenQuang: Boolean(
         (rec.genetics?.patternGene as { isHuyenQuang?: boolean; mutation?: string | null } | null)?.isHuyenQuang ||
           String((rec.genetics?.patternGene as { mutation?: string | null } | null)?.mutation ?? '').includes(

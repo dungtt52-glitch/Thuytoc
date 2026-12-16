@@ -61,6 +61,27 @@ export class FishController {
     return this.fishService.listRelics(user.sub);
   }
 
+  @Post('relics/:relicCode/upgrade')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(200)
+  upgradeRelic(@CurrentUser() user: AuthUserPayload, @Param('relicCode') relicCode: string) {
+    return this.fishService.upgradeRelic(user.sub, relicCode);
+  }
+
+  @Post('fish/:fishId/awaken')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(200)
+  awakenFish(@CurrentUser() user: AuthUserPayload, @Param('fishId') fishId: string) {
+    return this.fishService.awakenFish(user.sub, fishId);
+  }
+
+  @Post('fish/:fishId/favorite')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(200)
+  toggleFavorite(@CurrentUser() user: AuthUserPayload, @Param('fishId') fishId: string) {
+    return this.fishService.toggleFavorite(user.sub, fishId);
+  }
+
   @Get('fish/:fishId')
   @UseGuards(JwtAuthGuard)
   getFish(@CurrentUser() user: AuthUserPayload, @Param('fishId') fishId: string) {

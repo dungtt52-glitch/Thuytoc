@@ -133,11 +133,20 @@ export class UpdateDecorLayoutDto {
 }
 
 export class ManualCleanDto {
-  @IsIn(['SIPHON', 'SCRAPER'])
-  tool: 'SIPHON' | 'SCRAPER';
+  @IsIn(['SIPHON', 'SCRAPER', 'SHEARS'])
+  tool: 'SIPHON' | 'SCRAPER' | 'SHEARS';
 
   @IsInt()
   @Min(1)
   @Max(12)
   unitsCleaned: number;
+}
+
+export class UpdateEquipmentDto {
+  @IsIn(['UPGRADE_AIRSTONE', 'UPGRADE_WATERFALL', 'SET_LED'])
+  action: 'UPGRADE_AIRSTONE' | 'UPGRADE_WATERFALL' | 'SET_LED';
+
+  @IsOptional()
+  @IsIn(['OFF', 'NATURAL', 'LOTUS_PINK', 'MOON_CYAN'])
+  ledMode?: 'OFF' | 'NATURAL' | 'LOTUS_PINK' | 'MOON_CYAN';
 }

@@ -126,6 +126,63 @@ export function TankBattleOverlay({
           />
         </div>
 
+        {/* Active Vietnamese Team Synergies & Boss Leader Alert */}
+        {((match.activeSynergiesA && match.activeSynergiesA.length > 0) ||
+          match.teamB.some((u) => u.isBossLeader)) && (
+          <div
+            style={{
+              display: 'flex',
+              gap: 6,
+              flexWrap: 'wrap',
+              justifyContent: 'center',
+              marginTop: 6,
+            }}
+            data-testid="tank-battle-synergy-strip"
+          >
+            {match.teamB
+              .filter((u) => u.isBossLeader)
+              .map((boss) => (
+                <span
+                  key={boss.unitId}
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 800,
+                    padding: '3px 10px',
+                    borderRadius: 99,
+                    background:
+                      boss.bossTier === 'CHAPTER_BOSS'
+                        ? 'rgba(182, 42, 34, 0.88)'
+                        : 'rgba(196, 118, 28, 0.88)',
+                    border: '1px solid #ffd56b',
+                    color: '#fff4cf',
+                    boxShadow: '0 2px 10px rgba(0,0,0,0.35)',
+                  }}
+                  data-testid="tank-battle-boss-badge"
+                >
+                  👑 {boss.bossTier === 'CHAPTER_BOSS' ? 'ĐẠI THỦ LĨNH' : 'TIỂU THỦ LĨNH'}:{' '}
+                  {boss.nickname.replace(/^👑\s*/, '')} (Cỡ {(boss.visualScale ?? 1.4).toFixed(2)}× · {boss.maxHp} HP)
+                </span>
+              ))}
+            {(match.activeSynergiesA ?? []).map((syn) => (
+              <span
+                key={syn.code}
+                title={syn.description}
+                style={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  padding: '3px 9px',
+                  borderRadius: 99,
+                  background: 'rgba(15, 58, 63, 0.9)',
+                  border: `1px solid ${syn.badgeColor}`,
+                  color: '#eef9f7',
+                }}
+              >
+                ✦ {syn.vnName}
+              </span>
+            ))}
+          </div>
+        )}
+
         {/* Dramatic Skill Callout Ribbon when a fish casts its signature Vietnamese skill */}
         {currentEvent?.skillName && !isFinished && (
           <div className="tank-skill-callout hud-glass-elevated" key={`${eventIdx}-${currentEvent.skillName}`}>
@@ -158,6 +215,26 @@ export function TankBattleOverlay({
             {' · '}
             <code style={{ fontFamily: 'var(--font-mono)', fontSize: 11 }}>Seed #{match.battleSeed}</code>
           </div>
+          {match.playerWon && match.firstClearBonus && (
+            <div
+              style={{
+                marginTop: 8,
+                padding: '6px 12px',
+                borderRadius: 10,
+                background: 'rgba(245, 203, 108, 0.16)',
+                border: '1px solid rgba(245, 203, 108, 0.6)',
+                color: '#ffe59c',
+                fontSize: 12.5,
+                fontWeight: 700,
+              }}
+              data-testid="tank-battle-first-clear-banner"
+            >
+              🌟 THƯỞNG VƯỢT ẢI LẦN ĐẦU: +{match.firstClearBonus.gold} Vàng • +{match.firstClearBonus.jade} Ngọc
+              {match.firstClearBonus.gachaTickets > 0
+                ? ` • +${match.firstClearBonus.gachaTickets} Vé Gacha`
+                : ''}
+            </div>
+          )}
           <div style={{ display: 'flex', gap: 8, marginTop: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             <button type="button" className="btn btn-ghost-dark btn-sm" onClick={handleReplay}>
               <RotateCcw size={14} />

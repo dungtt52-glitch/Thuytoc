@@ -44,8 +44,8 @@ export interface AquariumEventMap {
   DECOR_DRAGGED: { decor: Array<{ code: string; x: number; y: number }> };
   EGG_NEST_CLICKED: { recordId: string };
   PHOTO_CAPTURED: { dataUrl: string; tankName: string };
-  TANK_GRIME_STATS: { wasteCount: number; algaeCount: number };
-  MANUAL_CLEAN_PROGRESS: { tool: 'SIPHON' | 'SCRAPER'; unitsCleaned: number };
+  TANK_GRIME_STATS: { wasteCount: number; algaeCount: number; overgrowthCount: number };
+  MANUAL_CLEAN_PROGRESS: { tool: 'SIPHON' | 'SCRAPER' | 'SHEARS'; unitsCleaned: number };
 }
 
 type Listener<T> = (payload: T) => void;

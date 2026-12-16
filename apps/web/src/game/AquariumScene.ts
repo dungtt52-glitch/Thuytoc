@@ -34,6 +34,8 @@ interface FoodPelletEntity {
   color: number;
   lifeMs: number;
   eaten: boolean;
+  preyKind: 'PELLET' | 'SHRIMP' | 'WORM';
+  swimPhase: number;
 }
 
 interface RippleEntity {
@@ -67,6 +69,8 @@ interface PlantStrand {
   color: number;
   highlight: number;
   phase: number;
+  overgrown: boolean;
+  growthBonusFrac: number;
 }
 
 interface FishVisualEntity {
@@ -323,9 +327,11 @@ export class AquariumScene extends Phaser.Scene {
   private lastFishClickTime = 0;
   private pendingSiphonCount = 0;
   private pendingScraperCount = 0;
+  private pendingShearsCount = 0;
   private cleanFlushTimerMs = 0;
   private wasteAutoTimerMs = 15000;
   private algaeAutoTimerMs = 42000;
+  private plantGrowTimerMs = 36000;
   private nextGrimeId = 1;
   private prefs: UiPreferences = { ...DEFAULT_UI_PREFS };
   private timeOfDay: TankTimeOfDay = 'AUTO';
@@ -372,12 +378,12 @@ export class AquariumScene extends Phaser.Scene {
 
   private initAmbientEntities(): void {
     this.plants = [
-      { normX: 0.08, heightFrac: 0.44, blades: 5, color: 0x1b5c50, highlight: 0x33937c, phase: 0.3 },
-      { normX: 0.15, heightFrac: 0.34, blades: 4, color: 0x216b58, highlight: 0x42ab8d, phase: 1.4 },
-      { normX: 0.25, heightFrac: 0.27, blades: 4, color: 0x185148, highlight: 0x2f8772, phase: 2.2 },
-      { normX: 0.72, heightFrac: 0.31, blades: 5, color: 0x1d5f51, highlight: 0x399c82, phase: 0.9 },
-      { normX: 0.83, heightFrac: 0.45, blades: 6, color: 0x185249, highlight: 0x32927b, phase: 2.8 },
-      { normX: 0.91, heightFrac: 0.35, blades: 4, color: 0x216855, highlight: 0x42ad8d, phase: 4.1 },
+      { normX: 0.08, heightFrac: 0.44, blades: 5, color: 0x1b5c50, highlight: 0x33937c, phase: 0.3, overgrown: true, growthBonusFrac: 0.09 },
+      { normX: 0.15, heightFrac: 0.34, blades: 4, color: 0x216b58, highlight: 0x42ab8d, phase: 1.4, overgrown: false, growthBonusFrac: 0 },
+      { normX: 0.25, heightFrac: 0.27, blades: 4, color: 0x185148, highlight: 0x2f8772, phase: 2.2, overgrown: true, growthBonusFrac: 0.08 },
+      { normX: 0.72, heightFrac: 0.31, blades: 5, color: 0x1d5f51, highlight: 0x399c82, phase: 0.9, overgrown: false, growthBonusFrac: 0 },
+      { normX: 0.83, heightFrac: 0.45, blades: 6, color: 0x185249, highlight: 0x32927b, phase: 2.8, overgrown: true, growthBonusFrac: 0.10 },
+      { normX: 0.91, heightFrac: 0.35, blades: 4, color: 0x216855, highlight: 0x42ad8d, phase: 4.1, overgrown: true, growthBonusFrac: 0.08 },
     ];
 
     const w = this.scale.width || 1280;
@@ -465,6 +471,10 @@ export class AquariumScene extends Phaser.Scene {
           this.applyScraperAt(pointer.x, pointer.y, true);
           return;
         }
+        if (this.activeTool === 'SHEARS') {
+          this.applyShearsAt(pointer.x, pointer.y, true);
+          return;
+        }
 
         if (this.feedModeFoodId) {
           const normX = Phaser.Math.Clamp(pointer.x / Math.max(1, this.scale.width), 0.12, 0.88);
@@ -510,8 +520,8 @@ export class AquariumScene extends Phaser.Scene {
         this.feedModeFoodId = foodId;
         this.input.setDefaultCursor(foodId ? 'crosshair' : 'default');
       }),
-      aquariumBus.on('SPAWN_FOOD_VISUAL', ({ particleHex, buoyancy, normX }) => {
-        this.spawnFoodCluster(particleHex, buoyancy, normX);
+      aquariumBus.on('SPAWN_FOOD_VISUAL', ({ foodId, particleHex, buoyancy, normX }) => {
+        this.spawnFoodCluster(particleHex, buoyancy, normX, foodId);
       }),
       aquariumBus.on('TRIGGER_FISH_INTERACT', ({ fishId, bubbleText }) => {
         const ent = this.fishEntities.get(fishId);
@@ -577,6 +587,7 @@ export class AquariumScene extends Phaser.Scene {
       }),
       aquariumBus.on('SET_MAINTENANCE_TOOL', ({ tool }) => {
         this.activeTool = tool;
+        this.emitGrimeStats();
         if (tool !== 'NONE') {
           this.feedModeFoodId = null;
           this.input.setDefaultCursor('none');
@@ -783,6 +794,10 @@ export class AquariumScene extends Phaser.Scene {
           this.applyScraperAt(pointer.x, pointer.y, true);
           return;
         }
+        if (this.activeTool === 'SHEARS') {
+          this.applyShearsAt(pointer.x, pointer.y, true);
+          return;
+        }
         if (this.feedModeFoodId) {
           const normX = Phaser.Math.Clamp(pointer.x / Math.max(1, this.scale.width), 0.12, 0.88);
           aquariumBus.emit('WATER_CLICKED_FOR_FEED', {
@@ -812,12 +827,18 @@ export class AquariumScene extends Phaser.Scene {
     });
   }
 
-  private spawnFoodCluster(particleHex: string, buoyancy: number, normX?: number): void {
+  private spawnFoodCluster(particleHex: string, buoyancy: number, normX?: number, foodId?: string): void {
     const w = this.scale.width || 1280;
     const h = this.scale.height || 720;
     const dropX = w * (normX ?? 0.35 + Math.random() * 0.3);
     const surfaceY = h * 0.11;
     const color = hexToInt(particleHex, 0xd5a13e);
+    const preyKind: 'PELLET' | 'SHRIMP' | 'WORM' =
+      foodId === 'food_live_shrimp'
+        ? 'SHRIMP'
+        : foodId === 'food_protein_bloodworm'
+          ? 'WORM'
+          : 'PELLET';
 
     this.ripples.push({
       x: dropX,
@@ -827,18 +848,33 @@ export class AquariumScene extends Phaser.Scene {
       alpha: 0.72,
     });
 
-    const count = this.prefs.lowVfx ? 4 : 7;
+    const count = this.prefs.lowVfx ? 4 : preyKind === 'PELLET' ? 7 : 6;
     for (let i = 0; i < count; i++) {
+      const dir = Math.random() < 0.5 ? -1 : 1;
       this.pellets.push({
         id: this.nextPelletId++,
-        x: dropX + (Math.random() - 0.5) * 44,
-        y: surfaceY + Math.random() * 12,
-        vx: (Math.random() - 0.5) * 18,
-        vy: buoyancy <= 0 ? 12 + Math.random() * 10 : 28 + buoyancy * 65 + Math.random() * 16,
+        x: dropX + (Math.random() - 0.5) * 56,
+        y: surfaceY + 12 + Math.random() * 18,
+        vx:
+          preyKind === 'SHRIMP'
+            ? dir * (48 + Math.random() * 38)
+            : preyKind === 'WORM'
+              ? dir * (18 + Math.random() * 16)
+              : (Math.random() - 0.5) * 18,
+        vy:
+          preyKind === 'SHRIMP'
+            ? 24 + Math.random() * 20
+            : preyKind === 'WORM'
+              ? 22 + Math.random() * 18
+              : buoyancy <= 0
+                ? 12 + Math.random() * 10
+                : 28 + buoyancy * 65 + Math.random() * 16,
         buoyancy,
         color,
-        lifeMs: 9000,
+        lifeMs: preyKind === 'PELLET' ? 9000 : 14000,
         eaten: false,
+        preyKind,
+        swimPhase: Math.random() * Math.PI * 2,
       });
     }
   }
@@ -1208,7 +1244,7 @@ export class AquariumScene extends Phaser.Scene {
 
     for (const p of this.plants) {
       const rootX = w * p.normX;
-      const maxH = h * p.heightFrac;
+      const maxH = h * (p.heightFrac + (p.overgrown ? p.growthBonusFrac : 0));
       for (let b = 0; b < p.blades; b++) {
         const offset = (b - (p.blades - 1) / 2) * 11;
         const bladeH = maxH * (0.68 + ((b * 19) % 32) / 100);
@@ -1228,12 +1264,24 @@ export class AquariumScene extends Phaser.Scene {
         this.floraGfx.fillStyle(p.highlight, 0.65);
         this.floraGfx.fillEllipse(midX - 5, midY, 10, 4);
         this.floraGfx.fillEllipse(midX + 5, midY - 12, 10, 4);
+
+        // Overgrown lush bright-emerald shoot tips ready to prune with Shears!
+        if (p.overgrown && b % 2 === 0) {
+          this.floraGfx.fillStyle(0x7ff5b2, this.activeTool === 'SHEARS' ? 0.92 : 0.65);
+          this.floraGfx.fillEllipse(tipX, tipY - 4, 12, 5.5);
+          if (this.activeTool === 'SHEARS') {
+            const pulse = 0.4 + 0.4 * Math.sin(this.elapsedSec * 4.5 + p.phase);
+            this.floraGfx.lineStyle(1.4, 0xb8ffd4, pulse);
+            this.floraGfx.strokeCircle(tipX, tipY - 4, 15);
+          }
+        }
       }
     }
   }
 
   private updatePellets(deltaMs: number): void {
     const dt = deltaMs / 1000;
+    const w = this.scale.width || 1280;
     const h = this.scale.height || 720;
     const floorY = (this.scale.width <= 820 ? h * 0.78 : h * 0.84) + 6;
     const surfaceY = h * 0.11;
@@ -1241,11 +1289,32 @@ export class AquariumScene extends Phaser.Scene {
     for (const p of this.pellets) {
       if (p.eaten) continue;
       p.lifeMs -= deltaMs;
-      p.x += p.vx * dt + Math.sin(this.elapsedSec * 3 + p.id) * 6 * dt;
-      if (p.buoyancy <= 0) {
-        p.y = Phaser.Math.Clamp(p.y + p.vy * dt * 0.25, surfaceY + 4, h * 0.28);
+      p.swimPhase += dt * (p.preyKind === 'SHRIMP' ? 11 : 8);
+
+      if (p.preyKind === 'SHRIMP') {
+        // Live swimming Vietnamese river shrimp: darts, reverses near walls, dodges gently!
+        if (Math.random() < dt * 1.4) {
+          p.vx = (Math.random() < 0.5 ? -1 : 1) * (42 + Math.random() * 44);
+          p.vy = (Math.random() - 0.46) * 38;
+        }
+        p.x += p.vx * dt;
+        p.y += p.vy * dt + Math.sin(p.swimPhase) * 14 * dt;
+        if (p.x < w * 0.1 || p.x > w * 0.9) p.vx *= -1;
+        if (p.y < surfaceY + 18 || p.y > floorY - 26) p.vy *= -1;
+        p.x = Phaser.Math.Clamp(p.x, w * 0.08, w * 0.92);
+        p.y = Phaser.Math.Clamp(p.y, surfaceY + 14, floorY - 18);
+      } else if (p.preyKind === 'WORM') {
+        // Live wriggling crimson bloodworm undulating through the water column!
+        p.x += p.vx * dt + Math.sin(p.swimPhase) * 24 * dt;
+        p.y = Math.min(floorY - 6, p.y + p.vy * dt * 0.72 + Math.cos(p.swimPhase * 0.7) * 8 * dt);
+        if (p.x < w * 0.1 || p.x > w * 0.9) p.vx *= -1;
       } else {
-        p.y = Math.min(floorY, p.y + p.vy * dt);
+        p.x += p.vx * dt + Math.sin(this.elapsedSec * 3 + p.id) * 6 * dt;
+        if (p.buoyancy <= 0) {
+          p.y = Phaser.Math.Clamp(p.y + p.vy * dt * 0.25, surfaceY + 4, h * 0.28);
+        } else {
+          p.y = Math.min(floorY, p.y + p.vy * dt);
+        }
       }
     }
 
@@ -1297,7 +1366,15 @@ export class AquariumScene extends Phaser.Scene {
           chasedPellet.eaten = true;
           ent.state = 'INTERACT';
           ent.stateTimerMs = 950;
-          this.showEmotionBubble(ent, '🍽 Ngon quá!', 1800);
+          this.showEmotionBubble(
+            ent,
+            chasedPellet.preyKind === 'SHRIMP'
+              ? '🦐 Đớp tép tươi!'
+              : chasedPellet.preyKind === 'WORM'
+                ? '🪱 Mồi sống cực đã!'
+                : '🍽 Ngon quá!',
+            1800,
+          );
           // Natural digestion: eating food produces a realistic sinking organic waste pellet soon after!
           if (this.wastePellets.length < 14 && Math.random() < 0.65) {
             this.spawnWastePelletFrom(ent.x - ent.facing * 24, ent.y + 8);
@@ -1608,12 +1685,121 @@ export class AquariumScene extends Phaser.Scene {
       }
     }
 
-    // Food pellets
+    // Food pellets & Live Swimming Prey (Tép riu sống & Trùn chỉ uốn lượn!)
     for (const p of this.pellets) {
-      this.fxGfx.fillStyle(p.color, 0.96);
-      this.fxGfx.fillCircle(p.x, p.y, 4.2);
-      this.fxGfx.lineStyle(1, 0xfff8e6, 0.55);
-      this.fxGfx.strokeCircle(p.x, p.y, 4.2);
+      if (p.preyKind === 'SHRIMP') {
+        const dir = p.vx >= 0 ? 1 : -1;
+        const wiggle = Math.sin(p.swimPhase) * 2.2;
+        // Translucent curved pink shrimp body + tail fan + long delicate antennae
+        this.fxGfx.fillStyle(0xf6a38c, 0.92);
+        this.fxGfx.fillEllipse(p.x, p.y, 13, 5.5);
+        this.fxGfx.fillStyle(0xffd7c7, 0.85);
+        this.fxGfx.fillEllipse(p.x + dir * 2, p.y - 1, 7, 2.4);
+        // Shrimp tail flick
+        this.fxGfx.fillStyle(0xe87b64, 0.9);
+        this.fxGfx.fillTriangle(
+          p.x - dir * 6,
+          p.y,
+          p.x - dir * 11,
+          p.y - 3 + wiggle,
+          p.x - dir * 11,
+          p.y + 3 + wiggle,
+        );
+        // Tiny black eye & antennae
+        this.fxGfx.fillStyle(0x161616, 1);
+        this.fxGfx.fillCircle(p.x + dir * 5, p.y - 1.2, 1.2);
+        this.fxGfx.lineStyle(1, 0xffd7c7, 0.72);
+        this.fxGfx.beginPath();
+        this.fxGfx.moveTo(p.x + dir * 6, p.y - 1);
+        this.fxGfx.lineTo(p.x + dir * 13, p.y - 4 + wiggle * 0.6);
+        this.fxGfx.strokePath();
+      } else if (p.preyKind === 'WORM') {
+        // Wriggling crimson bloodworm (S-curve segments)
+        this.fxGfx.lineStyle(3.2, 0xe05248, 0.95);
+        this.fxGfx.beginPath();
+        for (let seg = -2; seg <= 2; seg++) {
+          const sx = p.x + seg * 3.4;
+          const sy = p.y + Math.sin(p.swimPhase + seg * 1.1) * 3.2;
+          if (seg === -2) this.fxGfx.moveTo(sx, sy);
+          else this.fxGfx.lineTo(sx, sy);
+        }
+        this.fxGfx.strokePath();
+      } else {
+        this.fxGfx.fillStyle(p.color, 0.96);
+        this.fxGfx.fillCircle(p.x, p.y, 4.2);
+        this.fxGfx.lineStyle(1, 0xfff8e6, 0.55);
+        this.fxGfx.strokeCircle(p.x, p.y, 4.2);
+      }
+    }
+
+    // Phase 7 (Pack 2): Live 2.5D Tank Hardware (LED Light Bar, Air Stone Bubble Column, Ceramic Waterfall Filter!)
+    const equip = this.aquarium?.environment.equipment;
+    if (equip && !this.battleMode) {
+      // 1. Slim Top Aquatic LED Bar + Tinted Spectrum Cone
+      if (equip.ledMode !== 'OFF') {
+        const ledColor =
+          equip.ledMode === 'LOTUS_PINK'
+            ? 0xff9ec4
+            : equip.ledMode === 'MOON_CYAN'
+              ? 0x6ce8ff
+              : 0xfff3d4;
+        const barW = Math.min(w * 0.52, 520);
+        const barX = (w - barW) * 0.5;
+        this.fxGfx.fillStyle(0x13282e, 0.88);
+        this.fxGfx.fillRoundedRect(barX, 4, barW, 8, 4);
+        this.fxGfx.fillStyle(ledColor, 0.92);
+        this.fxGfx.fillRoundedRect(barX + 12, 9, barW - 24, 3, 2);
+        if (!this.prefs.lowVfx && equip.ledMode !== 'NATURAL') {
+          this.fxGfx.fillStyle(ledColor, 0.055);
+          this.fxGfx.beginPath();
+          this.fxGfx.moveTo(barX + 20, 12);
+          this.fxGfx.lineTo(barX + barW - 20, 12);
+          this.fxGfx.lineTo(barX + barW + 90, h * 0.85);
+          this.fxGfx.lineTo(barX - 90, h * 0.85);
+          this.fxGfx.closePath();
+          this.fxGfx.fillPath();
+        }
+      }
+
+      // 2. Ceramic Air Stone Diffuser + Live Micro-Oxygen Bubble Column
+      if (equip.airStoneLevel > 0) {
+        const ax = w * 0.89;
+        const ay = sandTopY - 4;
+        this.fxGfx.fillStyle(0x5b7c80, 0.95);
+        this.fxGfx.fillRoundedRect(ax - 16, ay - 6, 32, 12, 5);
+        this.fxGfx.lineStyle(1.4, 0xbef5ee, 0.78);
+        this.fxGfx.strokeRoundedRect(ax - 16, ay - 6, 32, 12, 5);
+        const streamCount = 6 + equip.airStoneLevel * 5;
+        for (let i = 0; i < streamCount; i++) {
+          const frac = (this.elapsedSec * (0.42 + equip.airStoneLevel * 0.08) + i / streamCount) % 1;
+          const by = lerp(ay - 8, h * 0.105, frac);
+          const bx = ax + Math.sin(this.elapsedSec * 5 + i * 1.7) * (5 + frac * 14);
+          const br = 1.6 + ((i * 7) % 3) * 0.85;
+          this.fxGfx.lineStyle(1.1, 0xcffcf6, 0.62 * (1 - frac * 0.35));
+          this.fxGfx.strokeCircle(bx, by, br);
+        }
+      }
+
+      // 3. Chu Đậu Ceramic Waterfall Outflow Filter (Top-Left cascading stream + surface bubbles)
+      if (equip.waterfallLevel > 0) {
+        const fx = w * 0.12;
+        const topY = h * 0.088;
+        this.fxGfx.fillStyle(0x28565d, 0.94);
+        this.fxGfx.fillRoundedRect(fx - 26, topY - 14, 52, 16, 5);
+        this.fxGfx.lineStyle(1.5, 0x9ef0e2, 0.75);
+        this.fxGfx.strokeRoundedRect(fx - 26, topY - 14, 52, 16, 5);
+        const streamW = 14 + equip.waterfallLevel * 5;
+        const shimmer = 0.32 + 0.14 * Math.sin(this.elapsedSec * 9);
+        this.fxGfx.fillStyle(0xaef5ec, shimmer);
+        this.fxGfx.fillRoundedRect(fx - streamW * 0.5, topY + 1, streamW, 24 + equip.waterfallLevel * 4, 4);
+        for (let k = 0; k < 3 + equip.waterfallLevel; k++) {
+          const f = (this.elapsedSec * 2.2 + k * 0.3) % 1;
+          const rx = fx + Math.sin(k * 2.1 + this.elapsedSec * 4) * (streamW * 0.85);
+          const ry = topY + 24 + f * 32;
+          this.fxGfx.lineStyle(1.1, 0xd8fff9, (1 - f) * 0.65);
+          this.fxGfx.strokeCircle(rx, ry, 2.2 + f * 2);
+        }
+      }
     }
 
     // Water surface ripples
@@ -1906,6 +2092,7 @@ export class AquariumScene extends Phaser.Scene {
     aquariumBus.emit('TANK_GRIME_STATS', {
       wasteCount: this.wastePellets.filter((w) => !w.sucked).length,
       algaeCount: this.algaePatches.filter((a) => a.hp > 0).length,
+      overgrowthCount: this.plants.filter((p) => p.overgrown).length,
     });
   }
 
@@ -2102,6 +2289,49 @@ export class AquariumScene extends Phaser.Scene {
     }
   }
 
+  private applyShearsAt(x: number, y: number, clicked: boolean): void {
+    const w = this.scale.width || 1280;
+    const h = this.scale.height || 720;
+    const sandTopY = w <= 820 ? h * 0.79 : h * 0.85;
+    const snipRadius = clicked ? 84 : 58;
+    let snippedNow = 0;
+
+    for (const p of this.plants) {
+      if (!p.overgrown) continue;
+      const tipX = w * p.normX;
+      const tipY = sandTopY - h * (p.heightFrac + p.growthBonusFrac);
+      const d = Phaser.Math.Distance.Between(tipX, tipY, x, y);
+      if (d <= snipRadius) {
+        p.overgrown = false;
+        p.growthBonusFrac = 0;
+        snippedNow += 1;
+        // Fluttering clipped emerald leaf sparkles!
+        for (let k = 0; k < 6; k++) {
+          this.heartParticles.push({
+            x: tipX + (Math.random() - 0.5) * 32,
+            y: tipY + (Math.random() - 0.5) * 18,
+            vx: (Math.random() - 0.5) * 48,
+            vy: -36 - Math.random() * 28,
+            alpha: 0.95,
+            size: 4.5 + Math.random() * 2.5,
+            kind: 'STAR',
+            color: 0x7ef5b5,
+          });
+        }
+        this.ripples.push({ x: tipX, y: tipY, radius: 6, maxRadius: 38, alpha: 0.55 });
+      }
+    }
+
+    if (snippedNow > 0) {
+      this.pendingShearsCount += snippedNow;
+      this.cleanFlushTimerMs = 520;
+      this.emitGrimeStats();
+      if (this.plants.every((p) => !p.overgrown)) {
+        this.flushManualCleanQueue();
+      }
+    }
+  }
+
   private flushManualCleanQueue(): void {
     if (this.pendingSiphonCount > 0) {
       const units = this.pendingSiphonCount;
@@ -2112,6 +2342,11 @@ export class AquariumScene extends Phaser.Scene {
       const units = this.pendingScraperCount;
       this.pendingScraperCount = 0;
       aquariumBus.emit('MANUAL_CLEAN_PROGRESS', { tool: 'SCRAPER', unitsCleaned: units });
+    }
+    if (this.pendingShearsCount > 0) {
+      const units = this.pendingShearsCount;
+      this.pendingShearsCount = 0;
+      aquariumBus.emit('MANUAL_CLEAN_PROGRESS', { tool: 'SHEARS', unitsCleaned: units });
     }
     this.cleanFlushTimerMs = 0;
   }
@@ -2143,6 +2378,18 @@ export class AquariumScene extends Phaser.Scene {
           this.emitGrimeStats();
         }
       }
+
+      this.plantGrowTimerMs -= deltaMs;
+      if (this.plantGrowTimerMs <= 0) {
+        this.plantGrowTimerMs = 38000;
+        const unGrown = this.plants.filter((p) => !p.overgrown);
+        if (unGrown.length > 0) {
+          const pick = unGrown[Math.floor(Math.random() * unGrown.length)];
+          pick.overgrown = true;
+          pick.growthBonusFrac = 0.08 + Math.random() * 0.04;
+          this.emitGrimeStats();
+        }
+      }
     }
 
     // Active continuous tool sweep (works smoothly on hover/drag AND touch-drag!)
@@ -2150,6 +2397,8 @@ export class AquariumScene extends Phaser.Scene {
       this.applySiphonAt(this.pointerX, this.pointerY, false);
     } else if (this.activeTool === 'SCRAPER' && (this.isPointerDown || this.pointerActiveMs > 0)) {
       this.applyScraperAt(this.pointerX, this.pointerY, false);
+    } else if (this.activeTool === 'SHEARS' && this.isPointerDown) {
+      this.applyShearsAt(this.pointerX, this.pointerY, false);
     }
 
     if (this.cleanFlushTimerMs > 0) {
@@ -2342,6 +2591,32 @@ export class AquariumScene extends Phaser.Scene {
         g.fillCircle(sx + dx, sy + 11 + wobble * 12, 1.8);
       }
     }
+
+    // 6. Render 2.5D Interactive AQUATIC PRUNING SHEARS ("Kéo tỉa cây thủy sinh") when selected!
+    if (this.activeTool === 'SHEARS') {
+      const kx = Phaser.Math.Clamp(this.pointerX > 0 ? this.pointerX : w * 0.5, 42, w - 42);
+      const ky = Phaser.Math.Clamp(this.pointerY > 0 ? this.pointerY : h * 0.56, h * 0.14, h * 0.88);
+      const openAmt = this.isPointerDown ? 0.14 : 0.42 + Math.sin(this.elapsedSec * 5) * 0.08;
+
+      g.lineStyle(1.4, 0x8ef5ba, 0.48);
+      g.strokeCircle(kx, ky, 46);
+
+      // Stainless aquatic shears blades crossing cleanly at pivot
+      g.lineStyle(4.2, 0xd8ebe8, 0.96);
+      g.beginPath();
+      g.moveTo(kx - 28, ky - 24 * openAmt);
+      g.lineTo(kx + 24, ky + 14 * openAmt);
+      g.moveTo(kx - 28, ky + 24 * openAmt);
+      g.lineTo(kx + 24, ky - 14 * openAmt);
+      g.strokePath();
+
+      // Golden brass pivot bolt & jade handle loops
+      g.fillStyle(0xe5b857, 1);
+      g.fillCircle(kx + 2, ky, 4.2);
+      g.lineStyle(2.6, 0x3eb47f, 0.95);
+      g.strokeCircle(kx + 28, ky - 10, 7);
+      g.strokeCircle(kx + 28, ky + 10, 7);
+    }
   }
 
   // ============================================================================
@@ -2362,8 +2637,9 @@ export class AquariumScene extends Phaser.Scene {
     const lane = laneIndices[index] ?? 1;
 
     const laneYFracs = isMobile ? [0.31, 0.49, 0.66] : [0.30, 0.49, 0.68];
-    const sideAXFracs = isMobile ? [0.24, 0.30, 0.22] : [0.25, 0.32, 0.23];
-    const sideBXFracs = isMobile ? [0.76, 0.70, 0.78] : [0.75, 0.68, 0.77];
+    // Slot 0 (#1 Tiên Phong) sits foremost toward center; Slot 1 (#2 Trung Quân) mid; Slot 2 (#3 Hậu Vệ) back!
+    const sideAXFracs = isMobile ? [0.31, 0.24, 0.18] : [0.33, 0.25, 0.18];
+    const sideBXFracs = isMobile ? [0.69, 0.74, 0.80] : [0.67, 0.73, 0.80];
 
     const xFrac = side === 'A' ? sideAXFracs[lane] : sideBXFracs[lane];
     const yFrac = laneYFracs[lane];
@@ -2413,11 +2689,14 @@ export class AquariumScene extends Phaser.Scene {
           species.variants.find((v) => v.code === unit.variantCode) ?? species.variants[0];
         const textures = ensurePhaserFishTextures(this, unit.speciesId, variant.code);
         const anchor = this.getBattleAnchor(side, idx, team.length);
-        const baseScale = getSpeciesVisualScale(unit.speciesId) * anchor.scaleMult;
+        const bossScaleMult = unit.visualScale ?? 1;
+        const baseScale = getSpeciesVisualScale(unit.speciesId) * anchor.scaleMult * bossScaleMult;
 
         // Smooth glide-in from the side edge of the tank
         const startX = anchor.x - facing * 130;
-        const container = this.add.container(startX, anchor.y).setDepth(14 + idx * 2 + (side === 'B' ? 1 : 0));
+        const container = this.add
+          .container(startX, anchor.y)
+          .setDepth(14 + idx * 2 + (side === 'B' ? 1 : 0) + (unit.isBossLeader ? 6 : 0));
         const auraGfx = this.add.graphics();
         const rigContainer = this.add.container(0, 0);
 
@@ -2432,14 +2711,15 @@ export class AquariumScene extends Phaser.Scene {
         rigContainer.setScale(baseScale * facing, baseScale);
 
         const barGfx = this.add.graphics();
+        const starTag = unit.awakeningStars && unit.awakeningStars > 0 ? ` ★${unit.awakeningStars}` : '';
         const nameText = this.add
-          .text(0, 44 * anchor.scaleMult, unit.nickname, {
+          .text(0, 44 * anchor.scaleMult * Math.max(1, bossScaleMult * 0.88), `${unit.nickname}${starTag}`, {
             fontFamily: '"Be Vietnam Pro", sans-serif',
-            fontSize: anchor.scaleMult < 0.85 ? '10.5px' : '12px',
+            fontSize: unit.isBossLeader ? '14px' : anchor.scaleMult < 0.85 ? '10.5px' : '12px',
             fontStyle: '700',
-            color: side === 'A' ? '#bef6eb' : '#ffd0c4',
+            color: unit.isBossLeader ? '#ffe27a' : side === 'A' ? '#bef6eb' : '#ffd0c4',
             stroke: '#06151c',
-            strokeThickness: 3.4,
+            strokeThickness: unit.isBossLeader ? 4.2 : 3.4,
           })
           .setOrigin(0.5);
 
@@ -2524,8 +2804,9 @@ export class AquariumScene extends Phaser.Scene {
         const anchor = this.getBattleAnchor(side, idx, team.length);
         bu.homeX = anchor.x;
         bu.homeY = anchor.y;
-        bu.baseScale = getSpeciesVisualScale(u.speciesId) * anchor.scaleMult;
-        bu.nameText.setY(44 * anchor.scaleMult);
+        const bossScaleMult = u.visualScale ?? 1;
+        bu.baseScale = getSpeciesVisualScale(u.speciesId) * anchor.scaleMult * bossScaleMult;
+        bu.nameText.setY(44 * anchor.scaleMult * Math.max(1, bossScaleMult * 0.88));
         this.drawBattleUnitBars(bu);
       });
     };
@@ -2594,28 +2875,30 @@ export class AquariumScene extends Phaser.Scene {
     if (bu.ko) return;
 
     const isMobile = (this.scale.width || 1280) <= 820;
-    const barW = isMobile ? 64 : 82;
-    const barY = isMobile ? -40 : -50;
+    const isBoss = Boolean(bu.unit.isBossLeader);
+    const bossScale = bu.unit.visualScale ?? 1;
+    const barW = (isMobile ? 64 : 82) * (isBoss ? 1.48 : 1);
+    const barY = (isMobile ? -40 : -50) * Math.max(1, bossScale * 0.88);
     const hpRatio = Phaser.Math.Clamp(bu.hp / Math.max(1, bu.maxHp), 0, 1);
     const energyRatio = Phaser.Math.Clamp(bu.energy / 100, 0, 1);
 
-    // Subtle dark jade capsule frame
-    bu.barGfx.fillStyle(0x05151d, 0.84);
-    bu.barGfx.fillRoundedRect(-barW / 2 - 2, barY - 2, barW + 4, 15, 5);
-    bu.barGfx.lineStyle(1, bu.unit.side === 'A' ? 0x73cec0 : 0xe0765f, 0.55);
-    bu.barGfx.strokeRoundedRect(-barW / 2 - 2, barY - 2, barW + 4, 15, 5);
+    // Subtle dark jade / imperial crimson-gold boss frame
+    bu.barGfx.fillStyle(0x05151d, 0.88);
+    bu.barGfx.fillRoundedRect(-barW / 2 - 2, barY - 2, barW + 4, isBoss ? 18 : 15, 5);
+    bu.barGfx.lineStyle(isBoss ? 1.8 : 1, isBoss ? 0xf5c04a : bu.unit.side === 'A' ? 0x73cec0 : 0xe0765f, isBoss ? 0.95 : 0.55);
+    bu.barGfx.strokeRoundedRect(-barW / 2 - 2, barY - 2, barW + 4, isBoss ? 18 : 15, 5);
 
-    // HP fill (emerald jade -> amber -> coral)
-    const hpColor = hpRatio > 0.5 ? 0x3eb47f : hpRatio > 0.25 ? 0xe2a23b : 0xd94f57;
+    // HP fill (Boss crimson-gold -> emerald jade -> amber -> coral)
+    const hpColor = isBoss ? 0xe5534b : hpRatio > 0.5 ? 0x3eb47f : hpRatio > 0.25 ? 0xe2a23b : 0xd94f57;
     if (hpRatio > 0) {
       bu.barGfx.fillStyle(hpColor, 0.96);
-      bu.barGfx.fillRoundedRect(-barW / 2, barY, Math.max(3, barW * hpRatio), 6.5, 3);
+      bu.barGfx.fillRoundedRect(-barW / 2, barY, Math.max(3, barW * hpRatio), isBoss ? 9 : 6.5, 3);
     }
 
     // Energy / Nộ fill (warm gold)
     if (energyRatio > 0) {
       bu.barGfx.fillStyle(0xebb956, 0.95);
-      bu.barGfx.fillRoundedRect(-barW / 2, barY + 8, Math.max(2, barW * energyRatio), 3.5, 2);
+      bu.barGfx.fillRoundedRect(-barW / 2, barY + (isBoss ? 10.5 : 8), Math.max(2, barW * energyRatio), 3.5, 2);
     }
   }
 
@@ -2910,9 +3193,23 @@ export class AquariumScene extends Phaser.Scene {
         }
       }
 
-      // Aura ring when casting skill, shielded, Huyền Quang (Shiny), or carrying Thủy Bảo Relic!
+      // Aura ring when Boss Leader, casting skill, shielded, Huyền Quang (Shiny), or carrying Thủy Bảo Relic!
       bu.auraGfx.clear();
       const auraScale = bu.baseScale / 0.5;
+      if (!bu.ko && bu.unit.isBossLeader && !this.prefs.lowVfx) {
+        const pulse = 0.62 + 0.38 * Math.sin(this.elapsedSec * 3.4 + bu.phase);
+        const isChapterBoss = bu.unit.bossTier === 'CHAPTER_BOSS';
+        bu.auraGfx.fillStyle(isChapterBoss ? 0xd94136 : 0xe59c38, 0.14 * pulse);
+        bu.auraGfx.fillEllipse(0, 0, 140 * auraScale, 78 * auraScale);
+        bu.auraGfx.lineStyle(2.4, isChapterBoss ? 0xffd25a : 0xff9b54, 0.85 * pulse);
+        bu.auraGfx.strokeEllipse(0, 0, 134 * auraScale, 74 * auraScale);
+        // Rotating crimson-gold sovereign boss sparks
+        for (let k = 0; k < 4; k++) {
+          const ang = this.elapsedSec * 1.5 + (k * Math.PI) / 2;
+          bu.auraGfx.fillStyle(0xffe787, 0.92);
+          bu.auraGfx.fillCircle(Math.cos(ang) * 66 * auraScale, Math.sin(ang) * 35 * auraScale, 3.2);
+        }
+      }
       if (!bu.ko && bu.unit.isHuyenQuang && !this.prefs.lowVfx) {
         const pulse = 0.55 + 0.45 * Math.sin(this.elapsedSec * 3.0 + bu.phase);
         bu.auraGfx.lineStyle(1.6, 0xf8d97c, 0.55 * pulse);

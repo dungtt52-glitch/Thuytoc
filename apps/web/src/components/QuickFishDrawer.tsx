@@ -112,6 +112,37 @@ export function QuickFishDrawer({
             >
               Lv.{fish.level}
             </span>
+            {(fish.awakeningStars ?? 0) > 0 && (
+              <span
+                style={{
+                  fontSize: 11,
+                  fontWeight: 800,
+                  padding: '2px 7px',
+                  borderRadius: 99,
+                  background: 'rgba(245, 197, 84, 0.24)',
+                  border: '1px solid #f5cb6c',
+                  color: '#ffe599',
+                }}
+              >
+                ★{fish.awakeningStars}
+              </span>
+            )}
+            {fish.isFavorite && (
+              <span
+                title="Đã khóa Yêu thích — bảo vệ khỏi Phóng sinh & Chợ cá"
+                style={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  padding: '2px 7px',
+                  borderRadius: 99,
+                  background: 'rgba(245, 203, 108, 0.18)',
+                  border: '1px solid #e6b84c',
+                  color: '#ffe49e',
+                }}
+              >
+                ⭐
+              </span>
+            )}
             {fish.isHuyenQuang && (
               <span
                 title="Biến thể quý ✦ Huyền Quang: +12% tổng điểm Triển Lãm · 18% tỷ lệ di truyền Huyền Quang cho đời con · +15 Điểm Sinh Thái khi phóng sinh (không cộng chỉ số PvP)."
@@ -395,7 +426,9 @@ export function QuickFishDrawer({
               <span>Thủy Bảo đang mang</span>
             </div>
             <div style={{ color: 'var(--text-on-dark-secondary)', marginTop: 2, fontSize: 11.5 }}>
-              {equippedRelic ? `${equippedRelic.vnName} (${equippedRelic.rarity})` : 'Chưa trang bị bảo vật'}
+              {equippedRelic
+                ? `${equippedRelic.vnName}${(fish.relicLevel ?? 0) > 0 ? ` +${fish.relicLevel}` : ''} (${equippedRelic.rarity})`
+                : 'Chưa trang bị bảo vật'}
             </div>
           </div>
           <button
@@ -558,7 +591,7 @@ export function QuickFishDrawer({
                 <span>{inTank ? 'Cất kho' : 'Thả vào hồ'}</span>
               </button>
             )}
-            {!inTank && onRequestRelease && (
+            {!inTank && onRequestRelease && !fish.isFavorite && (
               <button
                 type="button"
                 className="btn btn-ghost-dark btn-sm"

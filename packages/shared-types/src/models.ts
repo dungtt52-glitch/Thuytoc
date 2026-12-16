@@ -30,7 +30,29 @@ export interface CombatBaseStats {
   crit: number;
   res: number;
   equippedRelicCode?: string | null;
+  relicLevel?: number;
+  awakeningStars?: number;
   isHuyenQuang?: boolean;
+  isBossLeader?: boolean;
+  bossTier?: 'MINI_BOSS' | 'CHAPTER_BOSS' | null;
+  visualScale?: number;
+  lifestealPct?: number;
+  startShieldPct?: number;
+  skillDmgBonusPct?: number;
+}
+
+export interface TeamSynergyDto {
+  code: string;
+  vnName: string;
+  description: string;
+  badgeColor: string;
+  atkPct: number;
+  defPct: number;
+  hpPct: number;
+  spdPct: number;
+  critAdd: number;
+  resAdd: number;
+  startEnergy: number;
 }
 
 export interface SkillDefinition {
@@ -118,6 +140,7 @@ export interface FoodItemConfig {
   vitalityDrift: number;
   socialDrift: number;
   particleHex: string;
+  isLivePrey?: boolean;
 }
 
 export interface GeneLocusDto {
@@ -189,6 +212,9 @@ export interface FishDto {
   genetics: FishGeneticsDto;
   inAquariumId?: string | null;
   equippedRelicCode?: string | null;
+  relicLevel?: number;
+  awakeningStars?: number;
+  isFavorite?: boolean;
   isHuyenQuang?: boolean;
 }
 
@@ -197,6 +223,14 @@ export interface FishRelationshipDto {
   fishBId: string;
   affinityScore: number;
   status: RelationshipStatus;
+}
+
+export type AquariumLedMode = 'OFF' | 'NATURAL' | 'LOTUS_PINK' | 'MOON_CYAN';
+
+export interface AquariumEquipmentDto {
+  airStoneLevel: number; // 0..3
+  ledMode: AquariumLedMode;
+  waterfallLevel: number; // 0..3
 }
 
 export interface AquariumEnvironmentDto {
@@ -210,6 +244,7 @@ export interface AquariumEnvironmentDto {
   densityRatio: number;
   plants: Array<{ code: string; vnName: string; x: number; biofilterPower: number; hidingSpots: number }>;
   decor: Array<{ code: string; vnName: string; x: number; y: number }>;
+  equipment?: AquariumEquipmentDto;
   lastSimulatedAt: string;
 }
 
@@ -455,7 +490,29 @@ export interface BattleCombatantSnapshot {
   crit: number;
   res: number;
   equippedRelicCode?: string | null;
+  relicLevel?: number;
+  awakeningStars?: number;
   isHuyenQuang?: boolean;
+  isBossLeader?: boolean;
+  bossTier?: 'MINI_BOSS' | 'CHAPTER_BOSS' | null;
+  visualScale?: number;
+  lifestealPct?: number;
+  startShieldPct?: number;
+  skillDmgBonusPct?: number;
+}
+
+export interface TeamSynergyDto {
+  code: string;
+  vnName: string;
+  description: string;
+  badgeColor: string;
+  atkPct: number;
+  defPct: number;
+  hpPct: number;
+  spdPct: number;
+  critAdd: number;
+  resAdd: number;
+  startEnergy: number;
 }
 
 export interface BattleEventDto {
@@ -494,6 +551,8 @@ export interface BattleMatchResultDto {
   battleSeed: string;
   teamA: BattleCombatantSnapshot[];
   teamB: BattleCombatantSnapshot[];
+  activeSynergiesA?: TeamSynergyDto[];
+  firstClearBonus?: { gold: number; jade: number; gachaTickets: number } | null;
   events: BattleEventDto[];
   rewards: BattleRewardDto;
   wallet?: WalletDto;
@@ -860,10 +919,10 @@ export interface ActiveEggNestDto {
 // PHASE 6 DTOs: INTERACTIVE MAINTENANCE TOOLS (SIPHON & ALGAE SCRAPER) & HUYỀN QUANG
 // ============================================================================
 
-export type AquariumMaintenanceTool = 'NONE' | 'SIPHON' | 'SCRAPER';
+export type AquariumMaintenanceTool = 'NONE' | 'SIPHON' | 'SCRAPER' | 'SHEARS';
 
 export interface ManualCleanResponseDto {
-  tool: 'SIPHON' | 'SCRAPER';
+  tool: 'SIPHON' | 'SCRAPER' | 'SHEARS';
   unitsCleaned: number;
   cleanlinessGained: number;
   waterQualityGained: number;
@@ -917,5 +976,71 @@ export interface AdminGrantCurrencyResponseDto {
     gachaTickets: number;
     ecologyPoints: number;
   };
+  wallet: WalletDto;
+}
+
+// ============================================================================
+// PHASE 7 DTOs: 50-STAGE CAMPAIGN, RELIC FORGE, AWAKENING & SÔNG QUÊ EXPEDITION
+// ============================================================================
+
+export interface CampaignStageSummaryDto {
+  code: string;
+  chapter: number; // 1..5
+  stageNumber: number; // 1..10
+  mode: string;
+  vnTitle: string;
+  subtitle: string;
+  bossTier: 'MINI_BOSS' | 'CHAPTER_BOSS' | null;
+  bossLeaderName: string | null;
+  bossLeaderSpeciesId: string | null;
+  recommendedPower: number;
+  rewardGold: number;
+  rewardJade: number;
+  rewardPrestige: number;
+  rewardTickets: number;
+  firstClearBonus: { gold: number; jade: number; gachaTickets: number };
+}
+
+export interface CampaignChapterSummaryDto {
+  chapter: number;
+  vnTitle: string;
+  regionTag: string;
+  subtitle: string;
+  accentHex: string;
+  stages: CampaignStageSummaryDto[];
+}
+
+export interface ExpeditionRegionDto {
+  code: string;
+  vnName: string;
+  subtitle: string;
+  accentHex: string;
+  unlockRequirementText: string;
+  minClearedStages: number;
+  speciesPool: string[];
+  shinyChancePct: number;
+  hiddenTraitChancePct: number;
+  unlocked: boolean;
+}
+
+export interface ExpeditionStatusDto {
+  dailyLimit: number;
+  usedToday: number;
+  remainingToday: number;
+  clearedCampaignCount: number;
+  regions: ExpeditionRegionDto[];
+}
+
+export interface ExpeditionClaimResultDto {
+  regionCode: string;
+  regionVnName: string;
+  catchQuality: 'PERFECT' | 'GOOD' | 'NORMAL';
+  rewardType: 'WILD_FISH' | 'TREASURE';
+  fish: FishDto | null;
+  bonusGold: number;
+  bonusEcology: number;
+  bonusFoodId: string | null;
+  bonusFoodVnName: string | null;
+  remainingToday: number;
   wallet: WalletDto;
 }

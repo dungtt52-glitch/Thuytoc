@@ -13,10 +13,15 @@ import {
   ReleaseFishResponseDto,
 } from '@thuytoc/shared-types';
 import {
+  awakeningCost,
   CODEX_MILESTONES,
+  getRelicEffectiveBonuses,
+  MAX_AWAKENING_STARS,
+  MAX_RELIC_LEVEL,
   PERSONALITY_MAP,
   RELIC_MAP,
   RELICS_CATALOG,
+  relicUpgradeCost,
   SPECIES_LIST,
   xpRequiredForNextLevel,
 } from '@thuytoc/game-data';
@@ -33,34 +38,47 @@ export class FishService {
     });
   }
 
-  async listOwnedFish(ownerId: string) {
-    const records = await this.prisma.fishInstance.findMany({
-      where: { ownerId, deletedAt: null },
-      include: {
-        species: true,
-        stats: true,
-        genetics: true,
-        personality: true,
-        aquariumPlacement: true,
-      },
-      orderBy: { createdAt: 'desc' },
+  private async getUserRelicLevelMap(userId: string): Promise<Record<string, number>> {
+    const rows = await this.prisma.inventory.findMany({
+      where: { userId, itemType: 'RELIC_LEVEL' },
     });
-    return records.map(mapFishToDto);
+    return Object.fromEntries(rows.map((r) => [r.itemCode, Math.min(MAX_RELIC_LEVEL, r.quantity)]));
+  }
+
+  async listOwnedFish(ownerId: string) {
+    const [records, relicLevels] = await Promise.all([
+      this.prisma.fishInstance.findMany({
+        where: { ownerId, deletedAt: null },
+        include: {
+          species: true,
+          stats: true,
+          genetics: true,
+          personality: true,
+          aquariumPlacement: true,
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
+      this.getUserRelicLevelMap(ownerId),
+    ]);
+    return records.map((r) => mapFishToDto(r, relicLevels));
   }
 
   async getFishDetail(ownerId: string, fishId: string) {
-    const record = await this.prisma.fishInstance.findUnique({
-      where: { fishId },
-      include: {
-        species: true,
-        stats: true,
-        genetics: true,
-        personality: true,
-        aquariumPlacement: true,
-        growthLogs: { orderBy: { occurredAt: 'desc' }, take: 20 },
-        personalityHistory: { orderBy: { changedAt: 'desc' }, take: 15 },
-      },
-    });
+    const [record, relicLevels] = await Promise.all([
+      this.prisma.fishInstance.findUnique({
+        where: { fishId },
+        include: {
+          species: true,
+          stats: true,
+          genetics: true,
+          personality: true,
+          aquariumPlacement: true,
+          growthLogs: { orderBy: { occurredAt: 'desc' }, take: 20 },
+          personalityHistory: { orderBy: { changedAt: 'desc' }, take: 15 },
+        },
+      }),
+      this.getUserRelicLevelMap(ownerId),
+    ]);
     if (!record || record.deletedAt) {
       throw new NotFoundException({ code: 'FISH_NOT_FOUND', message: 'Không tìm thấy cá thể.' });
     }
@@ -68,7 +86,7 @@ export class FishService {
       throw new ForbiddenException({ code: 'FISH_NOT_OWNED', message: 'Bạn không sở hữu cá thể này.' });
     }
     return {
-      ...mapFishToDto(record),
+      ...mapFishToDto(record, relicLevels),
       growthLogs: record.growthLogs.map((l) => ({
         id: l.id,
         eventType: l.eventType,
@@ -286,13 +304,264 @@ export class FishService {
   }
 
   async listRelics(userId: string) {
-    const owned = await this.prisma.inventory.findMany({
-      where: { userId, itemType: 'RELIC' },
-    });
+    const [owned, levels] = await Promise.all([
+      this.prisma.inventory.findMany({
+        where: { userId, itemType: 'RELIC' },
+      }),
+      this.prisma.inventory.findMany({
+        where: { userId, itemType: 'RELIC_LEVEL' },
+      }),
+    ]);
     return {
       catalog: RELICS_CATALOG,
       ownedCounts: Object.fromEntries(owned.map((o) => [o.itemCode, o.quantity])),
+      relicLevels: Object.fromEntries(levels.map((l) => [l.itemCode, Math.min(MAX_RELIC_LEVEL, l.quantity)])),
     };
+  }
+
+  /**
+   * Cường Hóa Thủy Bảo (+0 -> +10): tốn Vàng + Điểm Sinh Thái, mở dòng phụ ở +3 / +6 / +10!
+   */
+  async upgradeRelic(userId: string, relicCode: string) {
+    const cfg = RELIC_MAP[relicCode];
+    if (!cfg) {
+      throw new BadRequestException({ code: 'INVALID_RELIC', message: 'Thủy Bảo không tồn tại.' });
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const owned = await tx.inventory.findUnique({
+        where: { userId_itemType_itemCode: { userId, itemType: 'RELIC', itemCode: relicCode } },
+      });
+      if (!owned || owned.quantity <= 0) {
+        throw new BadRequestException({
+          code: 'RELIC_NOT_OWNED',
+          message: `Bạn chưa sở hữu ${cfg.vnName}. Hãy rèn Thủy Bảo này trước khi cường hóa.`,
+        });
+      }
+
+      const lvRow = await tx.inventory.findUnique({
+        where: { userId_itemType_itemCode: { userId, itemType: 'RELIC_LEVEL', itemCode: relicCode } },
+      });
+      const currentLevel = lvRow?.quantity ?? 0;
+      if (currentLevel >= MAX_RELIC_LEVEL) {
+        throw new BadRequestException({
+          code: 'RELIC_MAX_LEVEL',
+          message: `${cfg.vnName} đã đạt cấp tối đa (+${MAX_RELIC_LEVEL})!`,
+        });
+      }
+
+      const cost = relicUpgradeCost(currentLevel);
+      const [wRow] = await tx.$queryRaw<
+        Array<{ gold: bigint; jade: bigint; gacha_tickets: number; prestige_points: number; ecology_points: number }>
+      >`SELECT gold, jade, gacha_tickets, prestige_points, ecology_points FROM player_wallets WHERE user_id = ${userId}::uuid FOR UPDATE`;
+
+      if (!wRow || Number(wRow.gold) < cost.gold) {
+        throw new BadRequestException({
+          code: 'INSUFFICIENT_GOLD',
+          message: `Cần ${cost.gold} Vàng để cường hóa ${cfg.vnName} lên +${currentLevel + 1}.`,
+        });
+      }
+      if (wRow.ecology_points < cost.ecologyPoints) {
+        throw new BadRequestException({
+          code: 'INSUFFICIENT_ECOLOGY',
+          message: `Cần ${cost.ecologyPoints} Điểm Sinh Thái để cường hóa ${cfg.vnName} lên +${currentLevel + 1}.`,
+        });
+      }
+
+      const nextGold = Number(wRow.gold) - cost.gold;
+      const nextEco = wRow.ecology_points - cost.ecologyPoints;
+      const newLevel = currentLevel + 1;
+
+      await tx.playerWallet.update({
+        where: { userId },
+        data: {
+          gold: BigInt(nextGold),
+          ecologyPoints: nextEco,
+          version: { increment: 1 },
+        },
+      });
+
+      await tx.inventory.upsert({
+        where: { userId_itemType_itemCode: { userId, itemType: 'RELIC_LEVEL', itemCode: relicCode } },
+        update: { quantity: newLevel },
+        create: { userId, itemType: 'RELIC_LEVEL', itemCode: relicCode, quantity: newLevel },
+      });
+
+      await tx.currencyTransaction.create({
+        data: {
+          userId,
+          currencyType: 'GOLD',
+          amountDelta: BigInt(-cost.gold),
+          balanceAfter: BigInt(nextGold),
+          reasonCode: 'UPGRADE_RELIC',
+          refId: `${relicCode}:+${newLevel}`,
+          idempotencyKey: `upgrade_relic:${relicCode}:${newLevel}:${Date.now()}`,
+        },
+      });
+
+      return {
+        relicCode,
+        vnName: cfg.vnName,
+        newLevel,
+        bonuses: getRelicEffectiveBonuses(relicCode, newLevel),
+        wallet: {
+          gold: nextGold,
+          jade: Number(wRow.jade),
+          gachaTickets: wRow.gacha_tickets,
+          prestigePoints: wRow.prestige_points,
+          ecologyPoints: nextEco,
+        },
+      };
+    });
+  }
+
+  /**
+   * Thức Tỉnh Cá (★0 -> ★5): tiêu Vàng + Mảnh cá cùng loài, tăng vĩnh viễn +8% chỉ số & +12% ST kỹ năng mỗi sao!
+   */
+  async awakenFish(userId: string, fishId: string) {
+    const txResult = await this.prisma.$transaction(async (tx) => {
+      const fish = await tx.fishInstance.findUnique({
+        where: { fishId },
+        include: { species: true, stats: true, genetics: true },
+      });
+      if (!fish || fish.deletedAt || !fish.stats || !fish.genetics) {
+        throw new NotFoundException({ code: 'FISH_NOT_FOUND', message: 'Không tìm thấy cá thể.' });
+      }
+      if (fish.ownerId !== userId) {
+        throw new ForbiddenException({ code: 'FISH_NOT_OWNED', message: 'Bạn không sở hữu cá thể này.' });
+      }
+
+      const prevSkillGene = (fish.genetics.skillGene as Record<string, unknown>) || {};
+      const currentStars = Number(prevSkillGene.awakeningStars ?? 0);
+      if (currentStars >= MAX_AWAKENING_STARS) {
+        throw new BadRequestException({
+          code: 'MAX_AWAKENING',
+          message: `${fish.nickname} đã đạt Thức Tỉnh tối đa (★${MAX_AWAKENING_STARS})!`,
+        });
+      }
+
+      const cost = awakeningCost(currentStars);
+      const [wRow] = await tx.$queryRaw<
+        Array<{ gold: bigint; jade: bigint; gacha_tickets: number; prestige_points: number; ecology_points: number }>
+      >`SELECT gold, jade, gacha_tickets, prestige_points, ecology_points FROM player_wallets WHERE user_id = ${userId}::uuid FOR UPDATE`;
+
+      if (!wRow || Number(wRow.gold) < cost.gold) {
+        throw new BadRequestException({
+          code: 'INSUFFICIENT_GOLD',
+          message: `Cần ${cost.gold} Vàng để Thức Tỉnh lên ★${currentStars + 1}.`,
+        });
+      }
+
+      // Collect all shard buckets for this species across rarities (consume lowest rarity first)
+      const shardRows = await tx.fishShard.findMany({
+        where: { userId, speciesId: fish.speciesId, amount: { gt: 0 } },
+      });
+      const rOrder: Record<string, number> = { N: 1, R: 2, SR: 3, SSR: 4, UR: 5 };
+      shardRows.sort((a, b) => (rOrder[a.rarity] ?? 9) - (rOrder[b.rarity] ?? 9));
+      const totalShards = shardRows.reduce((s, r) => s + r.amount, 0);
+      if (totalShards < cost.shards) {
+        throw new BadRequestException({
+          code: 'INSUFFICIENT_SHARDS',
+          message: `Cần ${cost.shards} Mảnh ${fish.species.vnName} (hiện có ${totalShards}) để Thức Tỉnh ★${currentStars + 1}. Hãy Gacha hoặc Phóng sinh cá cùng loài để tích mảnh!`,
+        });
+      }
+
+      let toDeduct = cost.shards;
+      for (const row of shardRows) {
+        if (toDeduct <= 0) break;
+        const take = Math.min(row.amount, toDeduct);
+        toDeduct -= take;
+        await tx.fishShard.update({
+          where: { id: row.id },
+          data: { amount: { decrement: take } },
+        });
+      }
+
+      const nextGold = Number(wRow.gold) - cost.gold;
+      await tx.playerWallet.update({
+        where: { userId },
+        data: { gold: BigInt(nextGold), version: { increment: 1 } },
+      });
+
+      const newStars = currentStars + 1;
+      await tx.fishGenetics.update({
+        where: { fishId },
+        data: { skillGene: { ...prevSkillGene, awakeningStars: newStars } as object },
+      });
+
+      const nextHp = Math.round(fish.stats.hp * 1.08);
+      const nextAtk = Math.round(fish.stats.atk * 1.08);
+      const nextDef = Math.round(fish.stats.def * 1.08);
+      const nextSpd = Math.round(fish.stats.spd * 1.04);
+      await tx.fishStats.update({
+        where: { fishId },
+        data: {
+          hp: nextHp,
+          atk: nextAtk,
+          def: nextDef,
+          spd: nextSpd,
+          skillLevel: Math.max(fish.stats.skillLevel, newStars + 1),
+        },
+      });
+
+      await tx.fishGrowthLog.create({
+        data: {
+          fishId,
+          eventType: 'AWAKEN',
+          message: `★ ${fish.nickname} Thức Tỉnh lên ★${newStars}! Toàn bộ chỉ số +8% & Sát thương Kỹ năng +12%!`,
+        },
+      });
+
+      await tx.currencyTransaction.create({
+        data: {
+          userId,
+          currencyType: 'GOLD',
+          amountDelta: BigInt(-cost.gold),
+          balanceAfter: BigInt(nextGold),
+          reasonCode: 'FISH_AWAKEN',
+          refId: fishId,
+          idempotencyKey: `awaken:${fishId}:${newStars}:${Date.now()}`,
+        },
+      });
+
+      return {
+        newStars,
+        shardsRemaining: totalShards - cost.shards,
+        wallet: {
+          gold: nextGold,
+          jade: Number(wRow.jade),
+          gachaTickets: wRow.gacha_tickets,
+          prestigePoints: wRow.prestige_points,
+          ecologyPoints: wRow.ecology_points,
+        },
+      };
+    });
+
+    const fish = await this.getFishDetail(userId, fishId);
+    return { fish, ...txResult };
+  }
+
+  /**
+   * Khóa Sao Yêu Thích (⭐ Favorite): bảo vệ cá khỏi Phóng sinh đơn / hàng loạt & Đăng bán Chợ cá!
+   */
+  async toggleFavorite(userId: string, fishId: string) {
+    const fish = await this.prisma.fishInstance.findUnique({
+      where: { fishId },
+      include: { genetics: true },
+    });
+    if (!fish || fish.deletedAt || !fish.genetics) {
+      throw new NotFoundException({ code: 'FISH_NOT_FOUND', message: 'Không tìm thấy cá thể.' });
+    }
+    if (fish.ownerId !== userId) {
+      throw new ForbiddenException({ code: 'FISH_NOT_OWNED', message: 'Bạn không sở hữu cá thể này.' });
+    }
+    const prev = (fish.genetics.skillGene as Record<string, unknown>) || {};
+    const nextFav = !Boolean(prev.isFavorite);
+    await this.prisma.fishGenetics.update({
+      where: { fishId },
+      data: { skillGene: { ...prev, isFavorite: nextFav } as object },
+    });
+    return { fishId, isFavorite: nextFav };
   }
 
   async buyAndEquipRelic(userId: string, fishId: string, relicCode: string | null) {
@@ -521,6 +790,12 @@ export class FishService {
           message: 'Hãy cất cá vào Kho trước khi phóng sinh để tránh thả nhầm cá đang nuôi trong hồ.',
         });
       }
+      if (Boolean((fish.genetics?.skillGene as { isFavorite?: boolean } | null)?.isFavorite)) {
+        throw new BadRequestException({
+          code: 'FISH_FAVORITED',
+          message: `${fish.nickname} đang được khóa Sao Yêu thích (⭐). Hãy gỡ sao trước khi phóng sinh!`,
+        });
+      }
 
       const remainingCount = await tx.fishInstance.count({
         where: { ownerId: userId, deletedAt: null },
@@ -683,6 +958,16 @@ export class FishService {
         throw new BadRequestException({
           code: 'FISH_LOCKED',
           message: `Cá ${lockedFish.nickname} đang ở trạng thái khóa (${lockedFish.lockState}), không thể phóng sinh.`,
+        });
+      }
+
+      const favFish = fishes.find((f) =>
+        Boolean((f.genetics?.skillGene as { isFavorite?: boolean } | null)?.isFavorite),
+      );
+      if (favFish) {
+        throw new BadRequestException({
+          code: 'FISH_FAVORITED',
+          message: `Cá ${favFish.nickname} đang được khóa Sao Yêu thích (⭐). Hãy gỡ sao trước khi phóng sinh hàng loạt!`,
         });
       }
 

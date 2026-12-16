@@ -4,15 +4,19 @@ import type {
   ApiErrorResponse,
   ApiSuccessResponse,
   AquariumDetailDto,
+  AquariumLedMode,
   AquariumTemplateConfig,
   BattleHistorySummaryDto,
   BattleMatchResultDto,
   BreedingPreviewDto,
   BreedingRecordDto,
   BulkReleaseFishResponseDto,
+  CampaignChapterSummaryDto,
   DecorCatalogItemConfig,
   DirectTradeSessionDto,
   ExhibitionResultDto,
+  ExpeditionClaimResultDto,
+  ExpeditionStatusDto,
   FeedingScheduleDto,
   FishCodexResponseDto,
   FishDto,
@@ -306,12 +310,25 @@ export const api = {
 
   manualCleanAquarium(
     aquariumId: string,
-    tool: 'SIPHON' | 'SCRAPER',
+    tool: 'SIPHON' | 'SCRAPER' | 'SHEARS',
     unitsCleaned: number,
   ): Promise<ManualCleanResponseDto> {
     return rawFetch<ManualCleanResponseDto>(`/aquariums/${aquariumId}/manual-clean`, {
       method: 'POST',
       body: JSON.stringify({ tool, unitsCleaned }),
+    });
+  },
+
+  updateAquariumEquipment(
+    aquariumId: string,
+    payload: {
+      action: 'UPGRADE_AIRSTONE' | 'UPGRADE_WATERFALL' | 'SET_LED';
+      ledMode?: AquariumLedMode;
+    },
+  ): Promise<{ aquarium: AquariumDetailDto; wallet: WalletDto }> {
+    return rawFetch(`/aquariums/${aquariumId}/equipment`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
     });
   },
 
@@ -467,6 +484,8 @@ export const api = {
       rewardPrestige: number;
       rewardTickets: number;
     }>;
+    campaignChapters: CampaignChapterSummaryDto[];
+    clearedStageCodes: string[];
     pvpOpponents: Array<{
       userId: string;
       username: string;
@@ -830,8 +849,48 @@ export const api = {
     return rawFetch(`/fish/codex/claim/${milestoneCode}`, { method: 'POST' });
   },
 
-  listRelics(): Promise<{ catalog: RelicItemConfig[]; ownedCounts: Record<string, number> }> {
+  listRelics(): Promise<{
+    catalog: RelicItemConfig[];
+    ownedCounts: Record<string, number>;
+    relicLevels: Record<string, number>;
+  }> {
     return rawFetch('/relics');
+  },
+
+  upgradeRelic(relicCode: string): Promise<{
+    relicCode: string;
+    vnName: string;
+    newLevel: number;
+    wallet: WalletDto;
+  }> {
+    return rawFetch(`/relics/${relicCode}/upgrade`, { method: 'POST' });
+  },
+
+  awakenFish(fishId: string): Promise<{
+    fish: FullFishDetailDto;
+    newStars: number;
+    shardsRemaining: number;
+    wallet: WalletDto;
+  }> {
+    return rawFetch(`/fish/${fishId}/awaken`, { method: 'POST' });
+  },
+
+  toggleFavoriteFish(fishId: string): Promise<{ fishId: string; isFavorite: boolean }> {
+    return rawFetch(`/fish/${fishId}/favorite`, { method: 'POST' });
+  },
+
+  getExpeditionStatus(): Promise<ExpeditionStatusDto> {
+    return rawFetch<ExpeditionStatusDto>('/expedition/status');
+  },
+
+  claimExpeditionCatch(
+    regionCode: string,
+    catchQuality: 'PERFECT' | 'GOOD' | 'NORMAL',
+  ): Promise<ExpeditionClaimResultDto> {
+    return rawFetch<ExpeditionClaimResultDto>('/expedition/claim', {
+      method: 'POST',
+      body: JSON.stringify({ regionCode, catchQuality }),
+    });
   },
 
   buyAndEquipRelic(

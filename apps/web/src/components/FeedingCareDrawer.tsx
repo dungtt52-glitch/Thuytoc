@@ -4,20 +4,34 @@ import {
   Droplets,
   Eraser,
   Layers,
+  Lightbulb,
   Minus,
   Move,
   Pipette,
   Plus,
   Save,
+  Scissors,
   ShoppingBag,
   Sparkles,
   Thermometer,
   Trash2,
   Utensils,
+  Waves,
+  Wind,
   X,
 } from 'lucide-react';
-import type { AquariumDetailDto, AquariumMaintenanceTool, InventoryItemDto } from '@thuytoc/shared-types';
-import { AQUARIUM_TEMPLATES, DECOR_CATALOG, FOODS_LIST } from '@thuytoc/game-data';
+import type {
+  AquariumDetailDto,
+  AquariumLedMode,
+  AquariumMaintenanceTool,
+  InventoryItemDto,
+} from '@thuytoc/shared-types';
+import {
+  AQUARIUM_TEMPLATES,
+  DECOR_CATALOG,
+  FOODS_LIST,
+  TANK_EQUIPMENT_UPGRADE_COSTS,
+} from '@thuytoc/game-data';
 import type { CareTab } from '../types/ui';
 import { StatusBadge } from './StatusBadge';
 
@@ -33,10 +47,15 @@ interface FeedingCareDrawerProps {
   activeTool: AquariumMaintenanceTool;
   wasteCount: number;
   algaeCount: number;
+  overgrowthCount: number;
   busyAction: string | null;
   onTabChange: (tab: CareTab) => void;
   onToggleDecorEditMode: () => void;
   onSelectTool: (tool: AquariumMaintenanceTool) => void;
+  onUpdateEquipment: (payload: {
+    action: 'UPGRADE_AIRSTONE' | 'UPGRADE_WATERFALL' | 'SET_LED';
+    ledMode?: AquariumLedMode;
+  }) => void;
   onSelectAquarium: (aquariumId: string) => void;
   onUnlockAquarium: (themeCode: string) => void;
   onBuyPlaceDecor: (code: string) => void;
@@ -78,10 +97,12 @@ export function FeedingCareDrawer({
   activeTool,
   wasteCount,
   algaeCount,
+  overgrowthCount,
   busyAction,
   onTabChange,
   onToggleDecorEditMode,
   onSelectTool,
+  onUpdateEquipment,
   onSelectAquarium,
   onUnlockAquarium,
   onBuyPlaceDecor,
@@ -213,6 +234,22 @@ export function FeedingCareDrawer({
                         aria-hidden="true"
                       />
                       {food.vnName}
+                      {food.isLivePrey && (
+                        <span
+                          style={{
+                            marginLeft: 6,
+                            fontSize: 10,
+                            fontWeight: 800,
+                            padding: '1px 6px',
+                            borderRadius: 99,
+                            background: 'rgba(245, 165, 92, 0.22)',
+                            border: '1px solid #f09e65',
+                            color: '#ffd2ad',
+                          }}
+                        >
+                          🦐 Mồi sống 2.5D
+                        </span>
+                      )}
                     </span>
                     <span className="food-qty">Kho: {qty}</span>
                   </div>
@@ -360,7 +397,7 @@ export function FeedingCareDrawer({
               </div>
             </div>
 
-            {/* Phase 6: Interactive 2.5D Siphon Tube & Glass Algae Scraper */}
+            {/* Phase 6 & 7: Interactive 2.5D Siphon Tube, Glass Algae Scraper & Pruning Shears */}
             <div
               style={{
                 padding: 12,
@@ -373,32 +410,156 @@ export function FeedingCareDrawer({
               }}
             >
               <div style={{ fontWeight: 700, fontSize: 13, color: '#9ee7d8' }}>
-                Dụng cụ vệ sinh trực tiếp trên bể 2.5D
+                Dụng cụ vệ sinh & tỉa cây trực tiếp trên bể 2.5D
               </div>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
                 <button
                   type="button"
                   className={`btn btn-sm ${activeTool === 'SIPHON' ? 'btn-coral' : 'btn-ghost-dark'}`}
+                  style={{ padding: '0 6px', fontSize: 11.5 }}
                   onClick={() => onSelectTool(activeTool === 'SIPHON' ? 'NONE' : 'SIPHON')}
                   data-testid="drawer-tool-siphon-btn"
                 >
-                  <Pipette size={14} />
-                  <span>Ống hút ({wasteCount})</span>
+                  <Pipette size={13} />
+                  <span>Hút ({wasteCount})</span>
                 </button>
                 <button
                   type="button"
                   className={`btn btn-sm ${activeTool === 'SCRAPER' ? 'btn-coral' : 'btn-ghost-dark'}`}
+                  style={{ padding: '0 6px', fontSize: 11.5 }}
                   onClick={() => onSelectTool(activeTool === 'SCRAPER' ? 'NONE' : 'SCRAPER')}
                   data-testid="drawer-tool-scraper-btn"
                 >
-                  <Eraser size={14} />
-                  <span>Lau rêu ({algaeCount})</span>
+                  <Eraser size={13} />
+                  <span>Rêu ({algaeCount})</span>
+                </button>
+                <button
+                  type="button"
+                  className={`btn btn-sm ${activeTool === 'SHEARS' ? 'btn-coral' : 'btn-ghost-dark'}`}
+                  style={{ padding: '0 6px', fontSize: 11.5 }}
+                  onClick={() => onSelectTool(activeTool === 'SHEARS' ? 'NONE' : 'SHEARS')}
+                  data-testid="drawer-tool-shears-btn"
+                >
+                  <Scissors size={13} />
+                  <span>Tỉa ({overgrowthCount})</span>
                 </button>
               </div>
               <div style={{ fontSize: 11.5, color: 'var(--text-on-dark-muted)', lineHeight: 1.4 }}>
-                Hút phân cá dưới đáy và lau rêu xanh trên kính giúp nước trong vắt, nhận thêm <strong>Vàng & Sinh thái</strong>!
+                Hút phân cá, lau rêu kính và tỉa ngọn thủy sinh mọc dài giúp nước trong vắt, nhận ngay <strong>Vàng & Sinh thái</strong>!
               </div>
             </div>
+
+            {/* Phase 7: Visible 2.5D Tank Hardware Devices (Air Stone, Chu Đậu Waterfall, LED Light Bar) */}
+            {(() => {
+              const eq = env.equipment ?? {
+                airStoneLevel: 0,
+                ledMode: 'OFF' as AquariumLedMode,
+                waterfallLevel: 0,
+              };
+              const nextAirCost =
+                eq.airStoneLevel < 3 ? TANK_EQUIPMENT_UPGRADE_COSTS.airStone[eq.airStoneLevel + 1] : 0;
+              const nextWaterfallCost =
+                eq.waterfallLevel < 3 ? TANK_EQUIPMENT_UPGRADE_COSTS.waterfall[eq.waterfallLevel + 1] : 0;
+              return (
+                <div
+                  style={{
+                    padding: 12,
+                    borderRadius: 'var(--r-md)',
+                    background: 'rgba(7, 23, 30, 0.78)',
+                    border: '1px solid rgba(115, 206, 192, 0.32)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 10,
+                  }}
+                  data-testid="tank-equipment-panel"
+                >
+                  <div style={{ fontWeight: 700, fontSize: 13, color: '#f5cb6c' }}>
+                    ⚙️ Thiết bị bể cá 2.5D (Hiển thị trực tiếp trên bể)
+                  </div>
+
+                  {/* Air Stone Oxygen Bubble Column */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <div style={{ fontSize: 12 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 600 }}>
+                        <Wind size={13} color="#73cec0" />
+                        <span>Máy sục khí Oxy (Lv.{eq.airStoneLevel}/3)</span>
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--text-on-dark-muted)' }}>
+                        Cột bọt khí mịn giúp cá khỏe & nước lâu đục
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      style={{ minHeight: 30, fontSize: 11.5 }}
+                      disabled={eq.airStoneLevel >= 3 || goldBalance < nextAirCost || busyAction !== null}
+                      onClick={() => onUpdateEquipment({ action: 'UPGRADE_AIRSTONE' })}
+                      data-testid="equip-upgrade-airstone-btn"
+                    >
+                      {eq.airStoneLevel >= 3 ? 'Tối đa' : `Nâng (${nextAirCost}g)`}
+                    </button>
+                  </div>
+
+                  {/* Chu Đậu Ceramic Waterfall */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <div style={{ fontSize: 12 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 600 }}>
+                        <Waves size={13} color="#7dc1f5" />
+                        <span>Lọc thác gốm Chu Đậu (Lv.{eq.waterfallLevel}/3)</span>
+                      </div>
+                      <div style={{ fontSize: 11, color: 'var(--text-on-dark-muted)' }}>
+                        Dòng thác chảy tự nhiên tăng lọc sinh học + Sinh thái
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn-primary btn-sm"
+                      style={{ minHeight: 30, fontSize: 11.5 }}
+                      disabled={eq.waterfallLevel >= 3 || goldBalance < nextWaterfallCost || busyAction !== null}
+                      onClick={() => onUpdateEquipment({ action: 'UPGRADE_WATERFALL' })}
+                      data-testid="equip-upgrade-waterfall-btn"
+                    >
+                      {eq.waterfallLevel >= 3 ? 'Tối đa' : `Nâng (${nextWaterfallCost}g)`}
+                    </button>
+                  </div>
+
+                  {/* Top Aquarium LED Light Bar */}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12 }}>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 600 }}>
+                        <Lightbulb size={13} color="#f5cb6c" />
+                        <span>Đèn LED Thủy Sinh 2.5D</span>
+                      </span>
+                      <span style={{ fontSize: 11, color: '#8ef0c0' }}>
+                        Đổi quang phổ chiếu sáng bể
+                      </span>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 4 }}>
+                      {(
+                        [
+                          { id: 'OFF', label: 'Tắt' },
+                          { id: 'NATURAL', label: 'Tự nhiên' },
+                          { id: 'LOTUS_PINK', label: 'Hồng Sen' },
+                          { id: 'MOON_CYAN', label: 'Lam Trăng' },
+                        ] as Array<{ id: AquariumLedMode; label: string }>
+                      ).map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          className={`btn btn-sm ${eq.ledMode === m.id ? 'btn-coral' : 'btn-ghost-dark'}`}
+                          style={{ minHeight: 28, padding: '0 4px', fontSize: 11 }}
+                          disabled={busyAction !== null}
+                          onClick={() => onUpdateEquipment({ action: 'SET_LED', ledMode: m.id })}
+                          data-testid={`equip-led-${m.id}`}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Clean & Water Change */}
             <button

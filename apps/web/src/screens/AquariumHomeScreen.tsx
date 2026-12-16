@@ -6,6 +6,7 @@ import {
   Camera,
   CloudRain,
   Coins,
+  Compass,
   Dna,
   Droplets,
   Eraser,
@@ -21,6 +22,7 @@ import {
   Move,
   Pipette,
   RefreshCw,
+  Scissors,
   ScrollText,
   Settings,
   SlidersHorizontal,
@@ -37,6 +39,7 @@ import {
 import type {
   ActiveEggNestDto,
   AquariumDetailDto,
+  AquariumLedMode,
   AquariumMaintenanceTool,
   BattleMatchResultDto,
   InventoryItemDto,
@@ -65,6 +68,7 @@ import { TankBattleOverlay } from '../components/TankBattleOverlay';
 import { MarketplaceModal } from '../components/MarketplaceModal';
 import { SocialModal } from '../components/SocialModal';
 import { QuestsModal } from '../components/QuestsModal';
+import { ExpeditionModal } from '../components/ExpeditionModal';
 import { AdminDashboardModal } from '../components/AdminDashboardModal';
 import { SettingsModal } from '../components/SettingsModal';
 import { CustomConfirmModal } from '../components/CustomConfirmModal';
@@ -117,6 +121,7 @@ export function AquariumHomeScreen({
   const [marketplaceOpen, setMarketplaceOpen] = useState(false);
   const [socialOpen, setSocialOpen] = useState(false);
   const [questsOpen, setQuestsOpen] = useState(false);
+  const [expeditionOpen, setExpeditionOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [mobileMoreOpen, setMobileMoreOpen] = useState(false);
   const [ecoPopoverOpen, setEcoPopoverOpen] = useState(false);
@@ -128,9 +133,14 @@ export function AquariumHomeScreen({
   const [weather, setWeather] = useState<TankWeatherMode>('CLEAR');
   const [decorEditMode, setDecorEditMode] = useState(false);
   const [activeTool, setActiveTool] = useState<AquariumMaintenanceTool>('NONE');
-  const [grimeStats, setGrimeStats] = useState<{ wasteCount: number; algaeCount: number }>({
+  const [grimeStats, setGrimeStats] = useState<{
+    wasteCount: number;
+    algaeCount: number;
+    overgrowthCount: number;
+  }>({
     wasteCount: 0,
     algaeCount: 0,
+    overgrowthCount: 0,
   });
   const [activeNests, setActiveNests] = useState<ActiveEggNestDto[]>([]);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -293,6 +303,8 @@ export function AquariumHomeScreen({
           setSocialOpen(false);
         } else if (questsOpen) {
           setQuestsOpen(false);
+        } else if (expeditionOpen) {
+          setExpeditionOpen(false);
         } else if (adminOpen) {
           setAdminOpen(false);
         } else if (mobileMoreOpen) {
@@ -321,6 +333,7 @@ export function AquariumHomeScreen({
         marketplaceOpen ||
         socialOpen ||
         questsOpen ||
+        expeditionOpen ||
         adminOpen ||
         settingsOpen ||
         logoutConfirmOpen
@@ -347,6 +360,15 @@ export function AquariumHomeScreen({
         setFeedModeFoodId(null);
         setActiveDrawer('none');
         setActiveTool((prev) => (prev === 'SCRAPER' ? 'NONE' : 'SCRAPER'));
+      } else if (lower === 't') {
+        setZenMode(false);
+        setDecorEditMode(false);
+        setFeedModeFoodId(null);
+        setActiveDrawer('none');
+        setActiveTool((prev) => (prev === 'SHEARS' ? 'NONE' : 'SHEARS'));
+      } else if (lower === 'e') {
+        setZenMode(false);
+        setExpeditionOpen(true);
       } else if (lower === 'g') {
         setZenMode(false);
         setGachaOpen(true);
@@ -383,7 +405,7 @@ export function AquariumHomeScreen({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [activeDrawer, activeTankBattle, activeTool, adminOpen, battleOpen, breedingOpen, careTab, codexOpen, collectionOpen, decorEditMode, ecoPopoverOpen, feedModeFoodId, fullDetailFishId, gachaOpen, logoutConfirmOpen, marketplaceOpen, mobileMoreOpen, questsOpen, settingsOpen, socialOpen, zenMode]);
+  }, [activeDrawer, activeTankBattle, activeTool, adminOpen, battleOpen, breedingOpen, careTab, codexOpen, collectionOpen, decorEditMode, ecoPopoverOpen, expeditionOpen, feedModeFoodId, fullDetailFishId, gachaOpen, logoutConfirmOpen, marketplaceOpen, mobileMoreOpen, questsOpen, settingsOpen, socialOpen, zenMode]);
 
   const selectedFish = useMemo(() => {
     const pool = visitingTank ? visitingTank.aquarium.fish : aquarium?.fish ?? [];
@@ -632,6 +654,7 @@ export function AquariumHomeScreen({
     setMarketplaceOpen(false);
     setSocialOpen(false);
     setQuestsOpen(false);
+    setExpeditionOpen(false);
     setAdminOpen(false);
     setMobileMoreOpen(false);
     setSettingsOpen(false);
@@ -819,6 +842,7 @@ export function AquariumHomeScreen({
     const offManualClean = aquariumBus.on('MANUAL_CLEAN_PROGRESS', ({ tool, unitsCleaned }) => {
       if (!aquarium || visitingTank) return;
       if (tool === 'SIPHON') soundEngine.playSiphonTick();
+      else if (tool === 'SHEARS') soundEngine.playShearSnip();
       else soundEngine.playScrubTick();
       api
         .manualCleanAquarium(aquarium.id, tool, unitsCleaned)
@@ -829,7 +853,9 @@ export function AquariumHomeScreen({
             'ok',
             tool === 'SIPHON'
               ? `💧 Đã hút sạch ${res.unitsCleaned} cặn phân cá!`
-              : `🧽 Đã lau sạch ${res.unitsCleaned} mảng rêu kính!`,
+              : tool === 'SHEARS'
+                ? `✂️ Đã tỉa gọn ${res.unitsCleaned} nhánh thủy sinh!`
+                : `🧽 Đã lau sạch ${res.unitsCleaned} mảng rêu kính!`,
             `+${res.goldGained} Vàng • +${res.ecologyPointsGained} Sinh Thái • Nước ${res.aquarium.environment.waterQuality}%`,
           );
         })
@@ -850,6 +876,39 @@ export function AquariumHomeScreen({
     const tankName = visitingTank?.aquarium.name ?? aquarium?.name ?? 'Hồ Gốm Chu Đậu';
     aquariumBus.emit('CAPTURE_TANK_PHOTO', { tankName });
   }, [aquarium?.name, visitingTank?.aquarium.name]);
+
+  const handleUpdateAquariumEquipment = useCallback(
+    async (payload: {
+      action: 'UPGRADE_AIRSTONE' | 'UPGRADE_WATERFALL' | 'SET_LED';
+      ledMode?: AquariumLedMode;
+    }) => {
+      if (!aquarium || busyAction) return;
+      setBusyAction(`equip:${payload.action}`);
+      try {
+        const res = await api.updateAquariumEquipment(aquarium.id, payload);
+        setAquarium(res.aquarium);
+        setAllAquariums((prev) => prev.map((a) => (a.id === res.aquarium.id ? res.aquarium : a)));
+        handleWalletUpdated(res.wallet);
+        soundEngine.playBubbleShimmer();
+        const label =
+          payload.action === 'UPGRADE_AIRSTONE'
+            ? `Đã nâng Máy sục khí Oxy lên Lv.${res.aquarium.environment.equipment?.airStoneLevel ?? 1}!`
+            : payload.action === 'UPGRADE_WATERFALL'
+              ? `Đã nâng Lọc thác gốm lên Lv.${res.aquarium.environment.equipment?.waterfallLevel ?? 1}!`
+              : `Đã chuyển Đèn LED bể sang chế độ ${payload.ledMode}!`;
+        pushToast('ok', `⚙️ ${label}`, 'Hiệu ứng thiết bị 2.5D đang vận hành trực tiếp trong bể.');
+      } catch (err: unknown) {
+        pushToast(
+          'error',
+          'Không thể nâng cấp thiết bị bể',
+          err instanceof ApiClientError ? err.message : undefined,
+        );
+      } finally {
+        setBusyAction(null);
+      }
+    },
+    [aquarium, busyAction, handleWalletUpdated, pushToast],
+  );
 
   const handleGiftVisitedFriend = useCallback(async () => {
     if (!visitingTank || busyAction) return;
@@ -1115,7 +1174,7 @@ export function AquariumHomeScreen({
 
           <button
             type="button"
-            className={`rail-btn ${activeDrawer === 'none' && !gachaOpen && !collectionOpen && !codexOpen && !breedingOpen && !battleOpen && !marketplaceOpen && !socialOpen && !questsOpen && !adminOpen && !settingsOpen ? 'active' : ''}`}
+            className={`rail-btn ${activeDrawer === 'none' && !gachaOpen && !collectionOpen && !codexOpen && !breedingOpen && !battleOpen && !expeditionOpen && !marketplaceOpen && !socialOpen && !questsOpen && !adminOpen && !settingsOpen ? 'active' : ''}`}
             onClick={() => {
               closeAllOverlays();
               setActiveDrawer('none');
@@ -1201,6 +1260,21 @@ export function AquariumHomeScreen({
           >
             <Swords size={20} />
             <span className="rail-tooltip">Đấu trường (A)</span>
+          </button>
+
+          <button
+            type="button"
+            className={`rail-btn ${expeditionOpen ? 'active' : ''}`}
+            style={{ color: expeditionOpen ? '#9ef2e4' : '#57c8b6' }}
+            onClick={() => {
+              closeAllOverlays();
+              setExpeditionOpen(true);
+            }}
+            aria-label="Sông Quê Du Ký — Vớt cá bản địa"
+            data-testid="rail-expedition-btn"
+          >
+            <Compass size={20} />
+            <span className="rail-tooltip">Du Ký Sông Quê (E)</span>
           </button>
 
           <button
@@ -1503,14 +1577,22 @@ export function AquariumHomeScreen({
         </div>
       )}
 
-      {/* Phase 6: Active Interactive Maintenance Tool Banner (Siphon / Algae Scraper) */}
+      {/* Phase 6 & 7: Active Interactive Maintenance Tool Banner (Siphon / Algae Scraper / Shears) */}
       {activeTool !== 'NONE' && !zenMode && !activeTankBattle && !visitingTank && (
         <div className="feed-mode-banner" role="status" data-testid="maintenance-tool-banner">
-          {activeTool === 'SIPHON' ? <Pipette size={15} /> : <Eraser size={15} />}
+          {activeTool === 'SIPHON' ? (
+            <Pipette size={15} />
+          ) : activeTool === 'SHEARS' ? (
+            <Scissors size={15} />
+          ) : (
+            <Eraser size={15} />
+          )}
           <span>
             {activeTool === 'SIPHON'
               ? `Di chuyển Ống hút xuống đáy sỏi để hút phân cá (${grimeStats.wasteCount > 0 ? `Còn ${grimeStats.wasteCount} cặn` : 'Đáy hồ đã sạch bong!'})`
-              : `Chà Bọt biển lên mảng rêu xanh ở góc kính (${grimeStats.algaeCount > 0 ? `Còn ${grimeStats.algaeCount} mảng` : 'Mặt kính đã trong vắt!'})`}
+              : activeTool === 'SHEARS'
+                ? `Bấm hoặc kéo Kéo tỉa qua các ngọn rong mọc dài phát sáng để cắt tỉa (${grimeStats.overgrowthCount > 0 ? `Còn ${grimeStats.overgrowthCount} nhánh dài` : 'Cây thủy sinh đã gọn gàng!'})`
+                : `Chà Bọt biển lên mảng rêu xanh ở góc kính (${grimeStats.algaeCount > 0 ? `Còn ${grimeStats.algaeCount} mảng` : 'Mặt kính đã trong vắt!'})`}
           </span>
           <button
             type="button"
@@ -1652,6 +1734,22 @@ export function AquariumHomeScreen({
             >
               <Eraser size={15} />
               <span>Lau rêu{grimeStats.algaeCount > 0 ? ` (${grimeStats.algaeCount})` : ''}</span>
+            </button>
+            <button
+              type="button"
+              className={`btn btn-sm ${activeTool === 'SHEARS' ? 'btn-coral' : 'btn-ghost-dark'}`}
+              onClick={() => {
+                setEcoPopoverOpen(false);
+                setDecorEditMode(false);
+                setFeedModeFoodId(null);
+                setActiveDrawer('none');
+                setActiveTool((prev) => (prev === 'SHEARS' ? 'NONE' : 'SHEARS'));
+              }}
+              title="Chọn Kéo tỉa nhánh cây thủy sinh mọc dài (Phím T)"
+              data-testid="tool-shears-btn"
+            >
+              <Scissors size={15} />
+              <span>Tỉa cây{grimeStats.overgrowthCount > 0 ? ` (${grimeStats.overgrowthCount})` : ''}</span>
             </button>
             <button
               type="button"
@@ -1868,6 +1966,31 @@ export function AquariumHomeScreen({
                   className="btn btn-ghost-dark"
                   onClick={() => {
                     closeAllOverlays();
+                    setActiveDrawer('none');
+                    setDecorEditMode(false);
+                    setActiveTool('SHEARS');
+                  }}
+                  data-testid="mobile-hub-shears"
+                >
+                  <Scissors size={16} /> Tỉa cây ({grimeStats.overgrowthCount})
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost-dark"
+                  style={{ color: '#9ef2e4' }}
+                  onClick={() => {
+                    closeAllOverlays();
+                    setExpeditionOpen(true);
+                  }}
+                  data-testid="mobile-hub-expedition"
+                >
+                  <Compass size={16} /> Du Ký Sông Quê
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost-dark"
+                  onClick={() => {
+                    closeAllOverlays();
                     setCareTab('food');
                     setActiveDrawer('care');
                   }}
@@ -1993,6 +2116,7 @@ export function AquariumHomeScreen({
           activeTool={activeTool}
           wasteCount={grimeStats.wasteCount}
           algaeCount={grimeStats.algaeCount}
+          overgrowthCount={grimeStats.overgrowthCount}
           busyAction={busyAction}
           onTabChange={setCareTab}
           onToggleDecorEditMode={() => {
@@ -2006,6 +2130,7 @@ export function AquariumHomeScreen({
             setActiveTool(tool);
             if (tool !== 'NONE') setActiveDrawer('none');
           }}
+          onUpdateEquipment={(payload) => void handleUpdateAquariumEquipment(payload)}
           onSelectAquarium={(id) => void handleSelectAquarium(id)}
           onUnlockAquarium={(code) => void handleUnlockAquarium(code)}
           onBuyPlaceDecor={(code) => void handleBuyPlaceDecor(code)}
@@ -2043,6 +2168,9 @@ export function AquariumHomeScreen({
                           level: updatedFish.level,
                           xp: updatedFish.xp,
                           equippedRelicCode: updatedFish.equippedRelicCode,
+                          relicLevel: updatedFish.relicLevel,
+                          awakeningStars: updatedFish.awakeningStars,
+                          isFavorite: updatedFish.isFavorite,
                           combatStats: updatedFish.combatStats,
                         }
                       : f,
@@ -2200,6 +2328,19 @@ export function AquariumHomeScreen({
           open={questsOpen}
           onClose={() => setQuestsOpen(false)}
           onWalletUpdated={handleWalletUpdated}
+          onToast={pushToast}
+        />
+      )}
+
+      {player && (
+        <ExpeditionModal
+          open={expeditionOpen}
+          onClose={() => setExpeditionOpen(false)}
+          onWalletUpdated={handleWalletUpdated}
+          onPlaceFishIntoTank={handlePlaceFishIntoTank}
+          onInventoryRefresh={() => {
+            api.getInventory().then(setInventory).catch(() => undefined);
+          }}
           onToast={pushToast}
         />
       )}

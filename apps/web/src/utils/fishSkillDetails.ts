@@ -1,6 +1,12 @@
 import { PersonalityId } from '@thuytoc/shared-types';
 import type { FishDto } from '@thuytoc/shared-types';
-import { getSpeciesById, PERSONALITY_MAP, RELIC_MAP } from '@thuytoc/game-data';
+import {
+  getAwakeningMultipliers,
+  getRelicEffectiveBonuses,
+  getSpeciesById,
+  PERSONALITY_MAP,
+  RELIC_MAP,
+} from '@thuytoc/game-data';
 
 export interface SkillNumericSummary {
   activeName: string;
@@ -22,6 +28,9 @@ export interface EffectiveFishStats {
   crit: number;
   res: number;
   relicName: string | null;
+  relicLevel: number;
+  relicUnlockedAffixes: string[];
+  relicSkillDmgBonusPct: number;
   relicBonusMap: {
     hpPct: number;
     atkPct: number;
@@ -33,14 +42,19 @@ export interface EffectiveFishStats {
   };
 }
 
-export function computeEffectiveFishStats(fish: Pick<FishDto, 'combatStats' | 'equippedRelicCode'>): EffectiveFishStats {
-  const relic = fish.equippedRelicCode ? RELIC_MAP[fish.equippedRelicCode] : null;
+export function computeEffectiveFishStats(
+  fish: Pick<FishDto, 'combatStats' | 'equippedRelicCode' | 'relicLevel'>,
+): EffectiveFishStats {
+  const relicCfg = fish.equippedRelicCode ? RELIC_MAP[fish.equippedRelicCode] : null;
+  const relic = fish.equippedRelicCode
+    ? getRelicEffectiveBonuses(fish.equippedRelicCode, fish.relicLevel ?? 0)
+    : null;
   const hp = Math.round(fish.combatStats.hp * (1 + (relic?.hpPct ?? 0) / 100));
   const atk = Math.round(fish.combatStats.atk * (1 + (relic?.atkPct ?? 0) / 100));
   const def = Math.round(fish.combatStats.def * (1 + (relic?.defPct ?? 0) / 100));
   const spd = Math.round(fish.combatStats.spd * (1 + (relic?.spdPct ?? 0) / 100));
-  const crit = Math.min(60, fish.combatStats.crit + (relic?.critAdd ?? 0));
-  const res = Math.min(65, fish.combatStats.res + (relic?.resAdd ?? 0));
+  const crit = Math.min(68, fish.combatStats.crit + (relic?.critAdd ?? 0));
+  const res = Math.min(68, fish.combatStats.res + (relic?.resAdd ?? 0));
   const battleMaxHp = Math.round(hp * 2.15);
 
   return {
@@ -51,7 +65,10 @@ export function computeEffectiveFishStats(fish: Pick<FishDto, 'combatStats' | 'e
     spd,
     crit,
     res,
-    relicName: relic?.vnName ?? null,
+    relicName: relicCfg?.vnName ?? null,
+    relicLevel: relic?.level ?? 0,
+    relicUnlockedAffixes: relic?.unlockedAffixes ?? [],
+    relicSkillDmgBonusPct: relic?.skillDmgBonusPct ?? 0,
     relicBonusMap: {
       hpPct: relic?.hpPct ?? 0,
       atkPct: relic?.atkPct ?? 0,
@@ -68,16 +85,23 @@ export function computeEffectiveFishStats(fish: Pick<FishDto, 'combatStats' | 'e
  * Trả về mô tả kỹ năng Chủ động & Bị động với đúng công thức % và con số ước tính thật từ battle.ts!
  */
 export function getDetailedFishSkills(
-  fish: Pick<FishDto, 'speciesId' | 'combatStats' | 'equippedRelicCode' | 'personality'>,
+  fish: Pick<FishDto, 'speciesId' | 'combatStats' | 'equippedRelicCode' | 'relicLevel' | 'awakeningStars' | 'personality'>,
 ): SkillNumericSummary {
   const sp = getSpeciesById(fish.speciesId);
   const eff = computeEffectiveFishStats(fish);
+  const awaken = getAwakeningMultipliers(fish.awakeningStars ?? 0);
+  const skillBoostMult = 1 + (awaken.skillDmgBonusPct + eff.relicSkillDmgBonusPct) / 100;
   const friendlyMult = fish.personality.primaryPersonalityId === PersonalityId.FRIENDLY ? 1.18 : 1.0;
-  const estDmg = (mult: number) => Math.round(eff.atk * mult);
+  const estDmg = (mult: number) => Math.round(eff.atk * mult * skillBoostMult);
+  const estBasic = (mult: number) => Math.round(eff.atk * mult);
   const estHp = (pct: number, useFriendly = false) =>
     Math.round(eff.battleMaxHp * pct * (useFriendly ? friendlyMult : 1));
   const energyGain = fish.personality.primaryPersonalityId === PersonalityId.INTELLIGENT ? 34 : 28;
-  const basicAttackNote = `Đánh thường gây 88% ATK (~${estDmg(0.88)} ST gốc) và hồi +${energyGain} Nộ. Đủ 100 Nộ tự tung kỹ năng Chủ động.`;
+  const awakenNote =
+    awaken.skillDmgBonusPct > 0 || eff.relicSkillDmgBonusPct > 0
+      ? ` (đã khuếch đại +${awaken.skillDmgBonusPct + eff.relicSkillDmgBonusPct}% ST Kỹ năng)`
+      : '';
+  const basicAttackNote = `Đánh thường gây 88% ATK (~${estBasic(0.88)} ST gốc) và hồi +${energyGain} Nộ. Đủ 100 Nộ tự tung kỹ năng Chủ động${awakenNote}.`;
 
   switch (fish.speciesId) {
     case 'vn_lia_thia':

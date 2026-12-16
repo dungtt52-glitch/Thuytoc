@@ -4,8 +4,10 @@ import {
   BattleMode,
   PersonalityId,
   Rarity,
+  TeamSynergyDto,
 } from '@thuytoc/shared-types';
 import { getSpeciesById, PERSONALITY_MAP } from '@thuytoc/game-data';
+import { CAMPAIGN_STAGES, CampaignEnemyBlueprint, evaluateTeamSynergies } from './campaign';
 import { SeededPrng } from './prng';
 
 export interface PveStageConfig {
@@ -18,14 +20,11 @@ export interface PveStageConfig {
   rewardJade: number;
   rewardPrestige: number;
   rewardTickets: number;
-  enemies: Array<{
-    speciesId: string;
-    nickname: string;
-    variantCode: string;
-    rarity: Rarity;
-    personalityId: PersonalityId;
-    statMult: number;
-  }>;
+  chapter?: number;
+  stageNumber?: number;
+  bossTier?: 'MINI_BOSS' | 'CHAPTER_BOSS' | null;
+  firstClearBonus?: { gold: number; jade: number; gachaTickets: number };
+  enemies: CampaignEnemyBlueprint[];
 }
 
 export const PVE_STAGES: PveStageConfig[] = [
@@ -128,13 +127,17 @@ export const PVE_STAGES: PveStageConfig[] = [
 ];
 
 export const PVE_STAGE_MAP: Record<string, PveStageConfig> = Object.fromEntries(
-  PVE_STAGES.map((s) => [s.code, s]),
+  [...PVE_STAGES, ...CAMPAIGN_STAGES].map((s) => [s.code, s]),
 );
 
 export function buildEnemySnapshotsFromStage(stage: PveStageConfig): BattleCombatantSnapshot[] {
   return stage.enemies.map((e, idx) => {
     const sp = getSpeciesById(e.speciesId);
     const pCfg = PERSONALITY_MAP[e.personalityId];
+    const bossHpBoost =
+      e.bossTier === 'CHAPTER_BOSS' ? 1.85 : e.bossTier === 'MINI_BOSS' ? 1.45 : 1.0;
+    const bossDefBoost =
+      e.bossTier === 'CHAPTER_BOSS' ? 1.18 : e.bossTier === 'MINI_BOSS' ? 1.1 : 1.0;
     return {
       unitId: `B_${idx}`,
       side: 'B',
@@ -149,12 +152,16 @@ export function buildEnemySnapshotsFromStage(stage: PveStageConfig): BattleComba
       primaryPersonalityVn: pCfg.vnName,
       combatRole: sp.combatRole,
       activeSkillName: sp.activeSkill.vnName,
-      maxHp: Math.round(sp.baseStats.hp * 2.1 * e.statMult),
+      maxHp: Math.round(sp.baseStats.hp * 2.1 * e.statMult * bossHpBoost),
       atk: Math.round(sp.baseStats.atk * e.statMult),
-      def: Math.round(sp.baseStats.def * e.statMult),
-      spd: Math.round(sp.baseStats.spd * e.statMult),
-      crit: sp.baseStats.crit,
-      res: sp.baseStats.res,
+      def: Math.round(sp.baseStats.def * e.statMult * bossDefBoost),
+      spd: Math.round(sp.baseStats.spd * Math.min(1.25, 0.85 + e.statMult * 0.16)),
+      crit: sp.baseStats.crit + (e.bossTier === 'CHAPTER_BOSS' ? 8 : e.bossTier === 'MINI_BOSS' ? 4 : 0),
+      res: sp.baseStats.res + (e.bossTier === 'CHAPTER_BOSS' ? 10 : e.bossTier === 'MINI_BOSS' ? 5 : 0),
+      isBossLeader: Boolean(e.isBossLeader),
+      bossTier: e.bossTier ?? null,
+      visualScale: e.visualScale ?? 1,
+      isHuyenQuang: Boolean(e.isHuyenQuang),
     };
   });
 }
@@ -172,13 +179,17 @@ interface LiveUnit extends BattleCombatantSnapshot {
   actionGauge: number;
 }
 
-function applyPersonalityStatModifiers(unit: BattleCombatantSnapshot): LiveUnit {
+function applyPersonalityStatModifiers(
+  unit: BattleCombatantSnapshot,
+  synergies: TeamSynergyDto[] = [],
+): LiveUnit {
   let maxHp = unit.maxHp;
   let atk = unit.atk;
   let def = unit.def;
   let spd = unit.spd;
   let crit = unit.crit;
   let res = unit.res;
+  let startEnergy = unit.primaryPersonalityId === PersonalityId.INTELLIGENT ? 35 : 20;
 
   switch (unit.primaryPersonalityId) {
     case PersonalityId.AGGRESSIVE:
@@ -211,6 +222,20 @@ function applyPersonalityStatModifiers(unit: BattleCombatantSnapshot): LiveUnit 
       break;
   }
 
+  // Apply active Vietnamese Team Synergies (Kích Hệ)
+  for (const syn of synergies) {
+    if (syn.hpPct) maxHp = Math.round(maxHp * (1 + syn.hpPct / 100));
+    if (syn.atkPct) atk = Math.round(atk * (1 + syn.atkPct / 100));
+    if (syn.defPct) def = Math.round(def * (1 + syn.defPct / 100));
+    if (syn.spdPct) spd = Math.round(spd * (1 + syn.spdPct / 100));
+    if (syn.critAdd) crit = Math.min(75, crit + syn.critAdd);
+    if (syn.resAdd) res = Math.min(75, res + syn.resAdd);
+    if (syn.startEnergy) startEnergy = Math.min(95, startEnergy + syn.startEnergy);
+  }
+
+  // Opening shield from Relic Enhancement (+6 Hộ Thân Gốm Ngọc)
+  const initialShield = unit.startShieldPct ? Math.round(maxHp * (unit.startShieldPct / 100)) : 0;
+
   return {
     ...unit,
     maxHp,
@@ -220,8 +245,8 @@ function applyPersonalityStatModifiers(unit: BattleCombatantSnapshot): LiveUnit 
     crit,
     res,
     hp: maxHp,
-    energy: unit.primaryPersonalityId === PersonalityId.INTELLIGENT ? 35 : 20,
-    shield: 0,
+    energy: startEnergy,
+    shield: initialShield,
     stunTicks: 0,
     bleedTicks: 0,
     defDownTicks: 0,
@@ -260,6 +285,7 @@ export interface AutoBattleSimulationOutput {
   durationSec: number;
   teamA: BattleCombatantSnapshot[];
   teamB: BattleCombatantSnapshot[];
+  activeSynergiesA: TeamSynergyDto[];
   events: BattleEventDto[];
 }
 
@@ -273,8 +299,10 @@ export function simulateAutoBattle(input: {
 }): AutoBattleSimulationOutput {
   const rng = new SeededPrng(input.seed);
 
-  const unitsA = input.teamA.map(applyPersonalityStatModifiers);
-  const unitsB = input.teamB.map(applyPersonalityStatModifiers);
+  const activeSynergiesA = evaluateTeamSynergies(input.teamA);
+  const activeSynergiesB = evaluateTeamSynergies(input.teamB);
+  const unitsA = input.teamA.map((u) => applyPersonalityStatModifiers(u, activeSynergiesA));
+  const unitsB = input.teamB.map((u) => applyPersonalityStatModifiers(u, activeSynergiesB));
   const allUnits = [...unitsA, ...unitsB];
   const events: BattleEventDto[] = [];
 
@@ -336,6 +364,11 @@ export function simulateAutoBattle(input: {
       dmg *= hasCaVangAura ? 1.38 : 1.5;
     }
 
+    // Awakening Stars & +10 Relic Skill Damage Boost (applied when multiplier > 1.05 i.e. Active Skills)
+    if (multiplier > 1.05 && attacker.skillDmgBonusPct) {
+      dmg *= 1 + attacker.skillDmgBonusPct / 100;
+    }
+
     // Gentle variance 0.94..1.06
     dmg *= 0.94 + rng.next() * 0.12;
     const finalDmg = Math.max(12, Math.round(dmg));
@@ -374,9 +407,12 @@ export function simulateAutoBattle(input: {
       });
     }
 
-    // Gluttonous lifesteal
-    if (attacker.primaryPersonalityId === PersonalityId.GLUTTONOUS && remaining > 0) {
-      attacker.hp = Math.min(attacker.maxHp, attacker.hp + Math.round(remaining * 0.08));
+    // Gluttonous + Relic (+3 Huyết Mạch) lifesteal
+    const totalLifestealPct =
+      (attacker.primaryPersonalityId === PersonalityId.GLUTTONOUS ? 8 : 0) +
+      (attacker.lifestealPct ?? 0);
+    if (totalLifestealPct > 0 && remaining > 0) {
+      attacker.hp = Math.min(attacker.maxHp, attacker.hp + Math.round(remaining * (totalLifestealPct / 100)));
     }
 
     return { dmg: finalDmg, isCrit, killed: defender.hp <= 0 };
@@ -730,6 +766,7 @@ export function simulateAutoBattle(input: {
     durationSec,
     teamA: unitsA.map(({ hp: _h, energy: _e, shield: _s, stunTicks: _st, bleedTicks: _bl, defDownTicks: _dd, atkUpTicks: _au, dragonStacks: _ds, cheatDeathUsed: _cd, actionGauge: _ag, ...snap }) => snap),
     teamB: unitsB.map(({ hp: _h, energy: _e, shield: _s, stunTicks: _st, bleedTicks: _bl, defDownTicks: _dd, atkUpTicks: _au, dragonStacks: _ds, cheatDeathUsed: _cd, actionGauge: _ag, ...snap }) => snap),
+    activeSynergiesA,
     events,
   };
 }

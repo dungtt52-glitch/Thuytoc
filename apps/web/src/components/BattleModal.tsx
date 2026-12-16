@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  CheckCircle2,
+  Crown,
   GripVertical,
   History,
   LayoutGrid,
@@ -17,11 +19,14 @@ import {
 import type {
   BattleHistorySummaryDto,
   BattleMatchResultDto,
+  CampaignChapterSummaryDto,
+  CampaignStageSummaryDto,
   FishDto,
   Rarity,
   WalletDto,
 } from '@thuytoc/shared-types';
 import { LockState } from '@thuytoc/shared-types';
+import { evaluateTeamSynergies } from '@thuytoc/game-core';
 import { getSpeciesById, RELIC_MAP } from '@thuytoc/game-data';
 import { api, ApiClientError } from '../services/api';
 import { FishPortrait } from './FishPortrait';
@@ -157,8 +162,11 @@ export function BattleModal({
   const [totalOwnedFishCount, setTotalOwnedFishCount] = useState(0);
   const [slots, setSlots] = useState<FormationSlots>([null, null, null]);
   const [stages, setStages] = useState<StageSummary[]>([]);
+  const [campaignChapters, setCampaignChapters] = useState<CampaignChapterSummaryDto[]>([]);
+  const [clearedStageCodes, setClearedStageCodes] = useState<string[]>([]);
+  const [activeChapter, setActiveChapter] = useState<number>(1);
   const [opponents, setOpponents] = useState<PvpOpponentSummary[]>([]);
-  const [selectedStage, setSelectedStage] = useState<string>('PVE_AO_LANG');
+  const [selectedStage, setSelectedStage] = useState<string>('C1-1');
   const [selectedOpponentId, setSelectedOpponentId] = useState<string>('');
   const [history, setHistory] = useState<BattleHistorySummaryDto[]>([]);
   const [loading, setLoading] = useState(false);
@@ -234,6 +242,27 @@ export function BattleModal({
         });
 
         setStages(arena.stages);
+        const chapters = arena.campaignChapters ?? [];
+        const cleared = arena.clearedStageCodes ?? [];
+        setCampaignChapters(chapters);
+        setClearedStageCodes(cleared);
+        if (chapters.length > 0) {
+          const clearedSet = new Set(cleared);
+          // Focus the first uncleared stage across chapters 1..5 so players smoothly continue their journey
+          const allCampaignStages = chapters.flatMap((c) => c.stages);
+          const nextStage =
+            allCampaignStages.find((st) => !clearedSet.has(st.code)) ??
+            allCampaignStages[allCampaignStages.length - 1];
+          if (nextStage) {
+            setSelectedStage((prev) =>
+              allCampaignStages.some((st) => st.code === prev) ? prev : nextStage.code,
+            );
+            setActiveChapter((prev) => {
+              const currChapterExists = chapters.some((c) => c.chapter === prev);
+              return currChapterExists ? prev : nextStage.chapter;
+            });
+          }
+        }
         setOpponents(arena.pvpOpponents);
         if (!initialChallengeOpponentId && arena.pvpOpponents.length > 0) {
           setSelectedOpponentId((prev) => prev || arena.pvpOpponents[0].userId);
@@ -273,6 +302,34 @@ export function BattleModal({
     () => slots.filter((id): id is string => Boolean(id && fishMap.has(id))),
     [fishMap, slots],
   );
+
+  const orderedSquadFish = useMemo(
+    () => orderedSquadIds.map((id) => fishMap.get(id)!).filter(Boolean),
+    [fishMap, orderedSquadIds],
+  );
+
+  const liveSynergies = useMemo(
+    () =>
+      evaluateTeamSynergies(
+        orderedSquadFish.map((f) => ({
+          speciesId: f.speciesId,
+          primaryPersonalityId: f.personality.primaryPersonalityId,
+        })),
+      ),
+    [orderedSquadFish],
+  );
+
+  const clearedSet = useMemo(() => new Set(clearedStageCodes), [clearedStageCodes]);
+
+  const currentChapterObj = useMemo(
+    () => campaignChapters.find((c) => c.chapter === activeChapter) ?? campaignChapters[0] ?? null,
+    [activeChapter, campaignChapters],
+  );
+
+  const selectedCampaignStage: CampaignStageSummaryDto | null = useMemo(() => {
+    const all = campaignChapters.flatMap((c) => c.stages);
+    return all.find((s) => s.code === selectedStage) ?? currentChapterObj?.stages[0] ?? null;
+  }, [campaignChapters, currentChapterObj, selectedStage]);
 
   const totalSquadPower = useMemo(
     () => orderedSquadIds.reduce((sum, id) => sum + (fishMap.has(id) ? computeFishPower(fishMap.get(id)!) : 0), 0),
@@ -376,9 +433,11 @@ export function BattleModal({
     setStarting(true);
     try {
       const stageCode =
-        mode === 'PVE' || mode === 'BOSS' || mode === 'TOURNAMENT'
-          ? (filteredStages.find((s) => s.code === selectedStage)?.code ?? filteredStages[0]?.code)
-          : undefined;
+        mode === 'PVE'
+          ? (selectedCampaignStage?.code ?? filteredStages[0]?.code)
+          : mode === 'BOSS' || mode === 'TOURNAMENT'
+            ? (filteredStages.find((s) => s.code === selectedStage)?.code ?? filteredStages[0]?.code)
+            : undefined;
       const opponentUserId =
         mode === 'PVP' || mode === 'RANKED' ? selectedOpponentId || undefined : undefined;
 
@@ -540,6 +599,48 @@ export function BattleModal({
                 </div>
               </div>
 
+              {/* Live Vietnamese Team Synergies Strip */}
+              <div
+                style={{
+                  padding: '9px 12px',
+                  borderRadius: 'var(--r-md)',
+                  background: 'rgba(10, 32, 40, 0.82)',
+                  border: '1px solid rgba(115, 206, 192, 0.28)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                }}
+                data-testid="formation-synergy-strip"
+              >
+                <span style={{ fontSize: 12, fontWeight: 700, color: '#9ee7d8' }}>
+                  ✦ Kích Hệ Đội Hình ({liveSynergies.length}):
+                </span>
+                {liveSynergies.length === 0 ? (
+                  <span style={{ fontSize: 11.5, color: 'var(--text-on-dark-muted)' }}>
+                    Ghép cặp loài (VD: Rồng + Chép, 2+ Cá Đồng, 3 Vai trò khác nhau, 2+ Tính cách đồng điệu) để kích hoạt Buff toàn đội!
+                  </span>
+                ) : (
+                  liveSynergies.map((syn) => (
+                    <span
+                      key={syn.code}
+                      title={syn.description}
+                      style={{
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        padding: '3px 10px',
+                        borderRadius: 99,
+                        background: 'rgba(7, 22, 29, 0.88)',
+                        border: `1px solid ${syn.badgeColor}`,
+                        color: '#eef9f7',
+                      }}
+                    >
+                      ✦ {syn.vnName} — <span style={{ color: syn.badgeColor, fontWeight: 600 }}>{syn.description}</span>
+                    </span>
+                  ))
+                )}
+              </div>
+
               {/* 3 Drag-and-Drop Tactical Formation Slots */}
               <div
                 style={{
@@ -665,7 +766,10 @@ export function BattleModal({
 
                           <div style={{ fontSize: 11.5, color: 'var(--text-on-dark-secondary)' }}>
                             {sp.combatRole} • {fish.personality.primaryVnName}
-                            {relic ? ` • 🛡 ${relic.vnName}` : ''}
+                            {(fish.awakeningStars ?? 0) > 0 ? ` • ★${fish.awakeningStars}` : ''}
+                            {relic
+                              ? ` • 🛡 ${relic.vnName}${(fish.relicLevel ?? 0) > 0 ? ` +${fish.relicLevel}` : ''}`
+                              : ''}
                           </div>
 
                           <div style={{ fontSize: 11.5, color: '#b7d4cf' }}>
@@ -914,7 +1018,313 @@ export function BattleModal({
               </div>
 
               {/* Target Opponent / Stage Picker */}
-              {mode === 'PVE' || mode === 'BOSS' || mode === 'TOURNAMENT' ? (
+              {mode === 'PVE' && campaignChapters.length > 0 && currentChapterObj ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }} data-testid="campaign-50-panel">
+                  {/* 5-Chapter Header Tabs + Overall 50-Stage Counter */}
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                      {campaignChapters.map((ch) => {
+                        const chCleared = ch.stages.filter((s) => clearedSet.has(s.code)).length;
+                        const active = ch.chapter === currentChapterObj.chapter;
+                        return (
+                          <button
+                            key={ch.chapter}
+                            type="button"
+                            className={`btn btn-sm ${active ? 'btn-primary' : 'btn-ghost-dark'}`}
+                            style={{
+                              borderColor: active ? ch.accentHex : undefined,
+                              minHeight: 34,
+                            }}
+                            onClick={() => {
+                              setActiveChapter(ch.chapter);
+                              const firstUncleared =
+                                ch.stages.find((s) => !clearedSet.has(s.code)) ?? ch.stages[0];
+                              if (firstUncleared) setSelectedStage(firstUncleared.code);
+                            }}
+                            data-testid={`campaign-chapter-tab-${ch.chapter}`}
+                          >
+                            <span>
+                              Chương {ch.chapter} · {ch.regionTag}
+                            </span>
+                            <span
+                              style={{
+                                fontSize: 10.5,
+                                padding: '1px 6px',
+                                borderRadius: 99,
+                                background: 'rgba(0,0,0,0.28)',
+                                color: chCleared === 10 ? '#9ef2c8' : '#e6d7ad',
+                              }}
+                            >
+                              {chCleared}/10
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <StatusBadge
+                      tone="ok"
+                      label={`Tiến độ Chiến Dịch: ${clearedStageCodes.length}/50 ải`}
+                    />
+                  </div>
+
+                  {/* Active Chapter Description Banner */}
+                  <div
+                    style={{
+                      padding: '8px 12px',
+                      borderRadius: 10,
+                      background: 'rgba(7, 23, 30, 0.78)',
+                      borderLeft: `4px solid ${currentChapterObj.accentHex}`,
+                      borderTop: '1px solid var(--border-jade-subtle)',
+                      borderRight: '1px solid var(--border-jade-subtle)',
+                      borderBottom: '1px solid var(--border-jade-subtle)',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: 8,
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div>
+                      <strong style={{ fontSize: 13.5, color: '#eef7f5' }}>{currentChapterObj.vnTitle}</strong>
+                      <div style={{ fontSize: 11.5, color: 'var(--text-on-dark-secondary)' }}>
+                        {currentChapterObj.subtitle} • Ải 5 gặp <strong>Tiểu Thủ Lĩnh (1.38×)</strong> • Ải 10 gặp{' '}
+                        <strong style={{ color: '#ffcb77' }}>Đại Thủ Lĩnh Khổng Lồ (1.65×)</strong>!
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 10-Stage Campaign Map Grid */}
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fill, minmax(182px, 1fr))',
+                      gap: 8,
+                    }}
+                    data-testid="campaign-stage-grid"
+                  >
+                    {currentChapterObj.stages.map((st) => {
+                      const isSelected = selectedCampaignStage?.code === st.code;
+                      const isCleared = clearedSet.has(st.code);
+                      const isChapterBoss = st.bossTier === 'CHAPTER_BOSS';
+                      const isMiniBoss = st.bossTier === 'MINI_BOSS';
+                      const isBoss = isChapterBoss || isMiniBoss;
+
+                      return (
+                        <button
+                          key={st.code}
+                          type="button"
+                          onClick={() => setSelectedStage(st.code)}
+                          data-testid={`stage-card-${st.code}`}
+                          style={{
+                            textAlign: 'left',
+                            cursor: 'pointer',
+                            padding: '9px 10px',
+                            borderRadius: 10,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 4,
+                            background: isSelected
+                              ? isChapterBoss
+                                ? 'linear-gradient(145deg, rgba(140, 34, 28, 0.72), rgba(45, 16, 18, 0.92))'
+                                : isMiniBoss
+                                  ? 'linear-gradient(145deg, rgba(135, 82, 20, 0.65), rgba(34, 24, 14, 0.92))'
+                                  : 'rgba(34, 118, 105, 0.42)'
+                              : isChapterBoss
+                                ? 'linear-gradient(145deg, rgba(84, 20, 18, 0.68), rgba(14, 22, 28, 0.9))'
+                                : isMiniBoss
+                                  ? 'linear-gradient(145deg, rgba(78, 48, 16, 0.64), rgba(14, 22, 28, 0.9))'
+                                  : 'rgba(8, 25, 33, 0.85)',
+                            border: `1.5px solid ${
+                              isSelected
+                                ? isChapterBoss
+                                  ? '#ffd56b'
+                                  : isMiniBoss
+                                    ? '#f5b857'
+                                    : '#73cec0'
+                                : isChapterBoss
+                                  ? 'rgba(245, 142, 92, 0.72)'
+                                  : isMiniBoss
+                                    ? 'rgba(235, 180, 78, 0.6)'
+                                    : 'rgba(115, 206, 192, 0.25)'
+                            }`,
+                            boxShadow: isSelected ? '0 0 16px rgba(115, 206, 192, 0.26)' : undefined,
+                            color: '#eef7f5',
+                          }}
+                        >
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
+                            <span
+                              style={{
+                                fontSize: 11.5,
+                                fontWeight: 800,
+                                color: isChapterBoss ? '#ffd977' : isMiniBoss ? '#f5c777' : '#8ce8d8',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                              }}
+                            >
+                              {isBoss && <Crown size={12} />}
+                              <span>
+                                Ải {st.chapter}-{st.stageNumber}
+                              </span>
+                            </span>
+                            {isCleared ? (
+                              <span
+                                style={{
+                                  fontSize: 10.5,
+                                  fontWeight: 700,
+                                  color: '#8cf0c0',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 3,
+                                }}
+                              >
+                                <CheckCircle2 size={11} /> Đã qua
+                              </span>
+                            ) : (
+                              <span style={{ fontSize: 10, color: '#f5cb6c', fontWeight: 700 }}>
+                                {isChapterBoss
+                                  ? 'ĐẠI THỦ LĨNH'
+                                  : isMiniBoss
+                                    ? 'TIỂU THỦ LĨNH'
+                                    : '🌟 Lần đầu'}
+                              </span>
+                            )}
+                          </div>
+
+                          {isBoss && st.bossLeaderSpeciesId && (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
+                              <FishPortrait
+                                speciesId={st.bossLeaderSpeciesId}
+                                alt={st.bossLeaderName ?? st.vnTitle}
+                                width={54}
+                                height={34}
+                              />
+                              <div style={{ minWidth: 0, flex: 1 }}>
+                                <div
+                                  style={{
+                                    fontSize: 11.5,
+                                    fontWeight: 800,
+                                    color: '#fff1c9',
+                                    whiteSpace: 'nowrap',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                  }}
+                                >
+                                  {st.bossLeaderName}
+                                </div>
+                                <div style={{ fontSize: 10, color: '#f5be8e' }}>
+                                  Cỡ {isChapterBoss ? (st.chapter === 5 ? '1.68×' : '1.62×') : '1.38×'} · Chỉ số khủng
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          {!isBoss && (
+                            <div
+                              style={{
+                                fontSize: 11,
+                                color: 'var(--text-on-dark-secondary)',
+                                whiteSpace: 'nowrap',
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                              }}
+                            >
+                              {st.subtitle}
+                            </div>
+                          )}
+
+                          <div
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              fontSize: 10.5,
+                              color: '#b9dcd6',
+                              marginTop: 'auto',
+                              paddingTop: 2,
+                            }}
+                          >
+                            <span>LC: {st.recommendedPower}</span>
+                            <span style={{ color: '#f5cb6c' }}>
+                              +{st.rewardGold}g · +{st.rewardJade}💎
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Selected Stage Detail & First-Clear Bonus Preview */}
+                  {selectedCampaignStage && (
+                    <div
+                      style={{
+                        padding: '10px 14px',
+                        borderRadius: 10,
+                        background:
+                          selectedCampaignStage.bossTier === 'CHAPTER_BOSS'
+                            ? 'rgba(98, 22, 18, 0.52)'
+                            : selectedCampaignStage.bossTier === 'MINI_BOSS'
+                              ? 'rgba(96, 56, 16, 0.48)'
+                              : 'rgba(8, 28, 36, 0.82)',
+                        border: '1px solid rgba(245, 203, 108, 0.42)',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 12,
+                        flexWrap: 'wrap',
+                      }}
+                      data-testid="selected-campaign-stage-detail"
+                    >
+                      <div style={{ flex: 1, minWidth: 220 }}>
+                        <div style={{ fontSize: 14, fontWeight: 800, color: '#fff3d2' }}>
+                          {selectedCampaignStage.bossTier ? '👑 ' : '⚔️ '}
+                          {selectedCampaignStage.vnTitle}
+                        </div>
+                        <div style={{ fontSize: 12, color: 'var(--text-on-dark-secondary)', marginTop: 2 }}>
+                          {selectedCampaignStage.subtitle} • Lực chiến đề nghị:{' '}
+                          <strong
+                            style={{
+                              color:
+                                totalSquadPower >= selectedCampaignStage.recommendedPower ? '#8ef0c0' : '#f59c87',
+                            }}
+                          >
+                            {selectedCampaignStage.recommendedPower.toLocaleString('vi-VN')}
+                          </strong>{' '}
+                          (Đội bạn: {totalSquadPower.toLocaleString('vi-VN')})
+                        </div>
+                      </div>
+                      <div style={{ fontSize: 11.5, textAlign: 'right' }}>
+                        <div style={{ color: '#9ee8da' }}>
+                          Thưởng mỗi trận: <strong>+{selectedCampaignStage.rewardGold} Vàng</strong> •{' '}
+                          <strong>+{selectedCampaignStage.rewardJade} Ngọc</strong>
+                          {selectedCampaignStage.rewardTickets > 0
+                            ? ` • +${selectedCampaignStage.rewardTickets} Vé Gacha`
+                            : ''}
+                        </div>
+                        {!clearedSet.has(selectedCampaignStage.code) ? (
+                          <div style={{ color: '#ffd978', fontWeight: 700, marginTop: 2 }}>
+                            🌟 Thưởng vượt lần đầu: +{selectedCampaignStage.firstClearBonus.gold} Vàng • +
+                            {selectedCampaignStage.firstClearBonus.jade} Ngọc
+                            {selectedCampaignStage.firstClearBonus.gachaTickets > 0
+                              ? ` • +${selectedCampaignStage.firstClearBonus.gachaTickets} Vé Gacha`
+                              : ''}
+                          </div>
+                        ) : (
+                          <div style={{ color: '#8ef0c0', marginTop: 2 }}>✓ Đã nhận thưởng lần đầu — có thể đánh lại cày tài nguyên</div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : mode === 'PVE' || mode === 'BOSS' || mode === 'TOURNAMENT' ? (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}>
                   {filteredStages.map((st) => {
                     const active =
@@ -999,6 +1409,27 @@ export function BattleModal({
                     <div style={{ fontSize: 11.5, color: 'var(--text-on-dark-muted)', marginTop: 2 }}>
                       Thứ tự ra trận: #1 Tiên Phong → #2 Trung Quân → #3 Hậu Vệ (chỉ dùng cá đang nuôi trong Hồ)
                     </div>
+                    {liveSynergies.length > 0 && (
+                      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }} data-testid="arena-synergy-badges">
+                        {liveSynergies.map((syn) => (
+                          <span
+                            key={syn.code}
+                            title={syn.description}
+                            style={{
+                              fontSize: 11,
+                              fontWeight: 700,
+                              padding: '2px 8px',
+                              borderRadius: 99,
+                              background: 'rgba(11, 37, 45, 0.9)',
+                              border: `1px solid ${syn.badgeColor}`,
+                              color: '#eef9f7',
+                            }}
+                          >
+                            ✦ {syn.vnName}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                   <button
                     type="button"

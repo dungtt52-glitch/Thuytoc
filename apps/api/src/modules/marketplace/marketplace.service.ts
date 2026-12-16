@@ -120,6 +120,14 @@ export class MarketplaceService {
           });
         }
 
+        const gen = await tx.fishGenetics.findUnique({ where: { fishId: dto.fishId }, select: { skillGene: true } });
+        if (Boolean((gen?.skillGene as { isFavorite?: boolean } | null)?.isFavorite)) {
+          throw new BadRequestException({
+            code: 'FISH_FAVORITED',
+            message: 'Cá đang gắn sao Yêu thích (⭐). Hãy gỡ sao trước khi đăng bán trên Chợ cá!',
+          });
+        }
+
         // Keep at least 1 free fish so the player never ends up empty-handed
         const totalOwned = await tx.fishInstance.count({
           where: { ownerId: sellerId, deletedAt: null, lockState: LockState.FREE },

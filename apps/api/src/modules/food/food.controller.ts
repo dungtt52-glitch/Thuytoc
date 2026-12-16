@@ -41,7 +41,7 @@ export class FoodController {
   @UseGuards(JwtAuthGuard)
   listInventory(@CurrentUser() user: AuthUserPayload) {
     return this.prisma.inventory.findMany({
-      where: { userId: user.sub },
+      where: { userId: user.sub, itemType: { in: ['FOOD', 'DECOR', 'RELIC'] } },
       orderBy: { itemCode: 'asc' },
     });
   }

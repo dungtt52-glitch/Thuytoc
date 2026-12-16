@@ -5,15 +5,26 @@ import {
   Dna,
   Edit3,
   GitBranch,
+  Hammer,
   History,
   Shield,
   Sparkles,
+  Star,
   Swords,
   X,
   Zap,
 } from 'lucide-react';
 import type { PedigreeNodeDto, RelicItemConfig, WalletDto } from '@thuytoc/shared-types';
-import { getSpeciesById, PERSONALITY_MAP, xpRequiredForNextLevel } from '@thuytoc/game-data';
+import {
+  awakeningCost,
+  getRelicEffectiveBonuses,
+  getSpeciesById,
+  MAX_AWAKENING_STARS,
+  MAX_RELIC_LEVEL,
+  PERSONALITY_MAP,
+  relicUpgradeCost,
+  xpRequiredForNextLevel,
+} from '@thuytoc/game-data';
 import { api, ApiClientError } from '../services/api';
 import { soundEngine } from '../services/audio';
 import { aquariumBus } from '../game/EventBus';
@@ -50,6 +61,8 @@ export function FullFishDetailModal({
   const [pedigree, setPedigree] = useState<PedigreeNodeDto | null>(null);
   const [relicCatalog, setRelicCatalog] = useState<RelicItemConfig[]>([]);
   const [ownedRelics, setOwnedRelics] = useState<Record<string, number>>({});
+  const [relicLevels, setRelicLevels] = useState<Record<string, number>>({});
+  const [speciesShardCount, setSpeciesShardCount] = useState<number>(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [editingName, setEditingName] = useState(false);
@@ -57,7 +70,10 @@ export function FullFishDetailModal({
   const [savingName, setSavingName] = useState(false);
   const [renameErr, setRenameErr] = useState<string | null>(null);
   const [busyTrain, setBusyTrain] = useState(false);
+  const [busyAwaken, setBusyAwaken] = useState(false);
+  const [busyFavorite, setBusyFavorite] = useState(false);
   const [busyRelic, setBusyRelic] = useState<string | null>(null);
+  const [busyUpgradeRelic, setBusyUpgradeRelic] = useState<string | null>(null);
 
   useEffect(() => {
     if (!fishId) {
@@ -74,14 +90,22 @@ export function FullFishDetailModal({
       api.getFishDetail(fishId),
       api.getFishPedigree(fishId).catch(() => null),
       api.listRelics().catch(() => null),
+      api.getGachaBanners().catch(() => null),
     ])
-      .then(([data, ped, relicData]) => {
+      .then(([data, ped, relicData, gachaData]) => {
         if (cancelled) return;
         setDetail(data);
         setPedigree(ped);
         if (relicData) {
           setRelicCatalog(relicData.catalog);
           setOwnedRelics(relicData.ownedCounts);
+          setRelicLevels(relicData.relicLevels ?? {});
+        }
+        if (gachaData?.shards) {
+          const total = gachaData.shards
+            .filter((s) => s.speciesId === data.speciesId)
+            .reduce((sum, s) => sum + s.amount, 0);
+          setSpeciesShardCount(total);
         }
         setDraftName(data.nickname);
       })
@@ -193,6 +217,96 @@ export function FullFishDetailModal({
     }
   };
 
+  const handleUpgradeRelic = async (code: string) => {
+    if (!detail || busyUpgradeRelic !== null) return;
+    setBusyUpgradeRelic(code);
+    try {
+      const res = await api.upgradeRelic(code);
+      setRelicLevels((prev) => ({ ...prev, [code]: res.newLevel }));
+      onWalletUpdated?.(res.wallet);
+      if (detail.equippedRelicCode === code) {
+        const refreshed = { ...detail, relicLevel: res.newLevel };
+        setDetail(refreshed);
+        onFishUpdated?.(refreshed);
+      }
+      soundEngine.playGachaChime(res.newLevel === 3 || res.newLevel === 6 || res.newLevel === 10);
+      const affixUnlocked =
+        res.newLevel === 3
+          ? 'Mở khóa dòng phụ +3: Hút máu 8% sát thương!'
+          : res.newLevel === 6
+            ? 'Mở khóa dòng phụ +6: Khiên khởi trận 12% Max HP!'
+            : res.newLevel === 10
+              ? 'Đạt đỉnh +10: +14% ST Kỹ năng & +6% CRIT!'
+              : 'Chỉ số Thủy Bảo tăng +15% trên mọi cá đang mang.';
+      onToast?.('ok', `🔨 Cường hóa ${res.vnName} thành công lên +${res.newLevel}!`, affixUnlocked);
+    } catch (err: unknown) {
+      onToast?.(
+        'error',
+        'Không thể cường hóa Thủy Bảo',
+        err instanceof ApiClientError ? err.message : 'Kiểm tra lại Vàng & Điểm Sinh Thái.',
+      );
+    } finally {
+      setBusyUpgradeRelic(null);
+    }
+  };
+
+  const handleAwakenFish = async () => {
+    if (!detail || busyAwaken) return;
+    setBusyAwaken(true);
+    try {
+      const res = await api.awakenFish(detail.fishId);
+      setDetail(res.fish);
+      setSpeciesShardCount(res.shardsRemaining);
+      onWalletUpdated?.(res.wallet);
+      onFishUpdated?.(res.fish);
+      soundEngine.playGachaChime(true);
+      aquariumBus.emit('TRIGGER_FISH_LEVEL_UP', {
+        fishId: res.fish.fishId,
+        newLevel: res.fish.level,
+      });
+      onToast?.(
+        'ok',
+        `★ ${res.fish.nickname} Thức Tỉnh thành công lên ★${res.newStars}!`,
+        'Toàn bộ chỉ số tăng vĩnh viễn +8% & Sát thương Kỹ năng chủ động +12%!',
+      );
+    } catch (err: unknown) {
+      onToast?.(
+        'error',
+        'Chưa thể Thức Tỉnh cá',
+        err instanceof ApiClientError ? err.message : 'Kiểm tra Vàng và Mảnh cá cùng loài.',
+      );
+    } finally {
+      setBusyAwaken(false);
+    }
+  };
+
+  const handleToggleFavorite = async () => {
+    if (!detail || busyFavorite) return;
+    setBusyFavorite(true);
+    try {
+      const res = await api.toggleFavoriteFish(detail.fishId);
+      const updated = { ...detail, isFavorite: res.isFavorite };
+      setDetail(updated);
+      onFishUpdated?.(updated);
+      soundEngine.playBubbleShimmer();
+      onToast?.(
+        'info',
+        res.isFavorite ? `⭐ Đã khóa Yêu thích ${detail.nickname}` : `Đã gỡ khóa Yêu thích ${detail.nickname}`,
+        res.isFavorite
+          ? 'Cá được bảo vệ tuyệt đối khỏi Phóng sinh & Đăng bán Chợ cá.'
+          : 'Có thể phóng sinh hoặc giao dịch bình thường.',
+      );
+    } catch (err: unknown) {
+      onToast?.(
+        'error',
+        'Không thể đổi trạng thái Yêu thích',
+        err instanceof ApiClientError ? err.message : undefined,
+      );
+    } finally {
+      setBusyFavorite(false);
+    }
+  };
+
   const species = detail ? getSpeciesById(detail.speciesId) : null;
   const primaryCfg = detail ? PERSONALITY_MAP[detail.personality.primaryPersonalityId] : null;
   const effStats = detail ? computeEffectiveFishStats(detail) : null;
@@ -258,6 +372,22 @@ export function FullFishDetailModal({
                 >
                   Lv.{detail.level}
                 </span>
+                {(detail.awakeningStars ?? 0) > 0 && (
+                  <span
+                    style={{
+                      fontSize: 12,
+                      fontWeight: 800,
+                      padding: '2px 9px',
+                      borderRadius: 99,
+                      background: 'linear-gradient(135deg, #fff1c2, #f1c354)',
+                      border: '1px solid #c98e16',
+                      color: '#6b4200',
+                    }}
+                    data-testid="detail-awakening-badge"
+                  >
+                    {'★'.repeat(detail.awakeningStars ?? 0)} Thức Tỉnh ★{detail.awakeningStars}
+                  </span>
+                )}
                 {detail.isHuyenQuang && (
                   <span
                     title="Biến thể quý ✦ Huyền Quang: +12% tổng điểm Triển Lãm · 18% di truyền Huyền Quang cho đời con · +15 Điểm Sinh Thái khi phóng sinh (không cộng chỉ số PvP)."
@@ -276,6 +406,22 @@ export function FullFishDetailModal({
                     ✦ Huyền Quang (+12% Triển Lãm · 18% Di truyền)
                   </span>
                 )}
+                <button
+                  type="button"
+                  className="btn btn-ghost-light btn-sm"
+                  disabled={busyFavorite}
+                  style={{
+                    borderColor: detail.isFavorite ? '#d49a1a' : undefined,
+                    background: detail.isFavorite ? '#fff3d4' : undefined,
+                    color: detail.isFavorite ? '#8a5800' : undefined,
+                  }}
+                  onClick={() => void handleToggleFavorite()}
+                  title="Khóa Yêu Thích giúp bảo vệ cá khỏi Phóng sinh đơn/hàng loạt & Đăng bán Chợ cá"
+                  data-testid="toggle-favorite-btn"
+                >
+                  <Star size={14} fill={detail.isFavorite ? '#e0a21a' : 'none'} color={detail.isFavorite ? '#c9880c' : 'currentColor'} />
+                  <span>{detail.isFavorite ? 'Đã Yêu thích' : 'Khóa Yêu thích'}</span>
+                </button>
                 <button
                   type="button"
                   className="btn btn-ghost-light btn-sm"
@@ -511,8 +657,62 @@ export function FullFishDetailModal({
                 </div>
                 <div style={{ fontSize: 11.5, color: 'var(--text-on-light-muted)', marginTop: 8 }}>
                   HP thực chiến trong Đấu trường 3v3: <strong>~{effStats.battleMaxHp} HP</strong>
-                  {effStats.relicName ? ` (đã cộng Thủy Bảo ${effStats.relicName})` : ''}.
+                  {effStats.relicName
+                    ? ` (đã cộng Thủy Bảo ${effStats.relicName}${effStats.relicLevel > 0 ? ` +${effStats.relicLevel}` : ''})`
+                    : ''}
+                  .
                 </div>
+
+                {/* PHASE 7: FISH AWAKENING (★0 -> ★5) PANEL */}
+                {(() => {
+                  const stars = detail.awakeningStars ?? 0;
+                  const nextCost = awakeningCost(stars);
+                  const isMax = stars >= MAX_AWAKENING_STARS;
+                  return (
+                    <div
+                      style={{
+                        marginTop: 12,
+                        padding: 10,
+                        borderRadius: 10,
+                        background: 'linear-gradient(135deg, #fbf4e2, #f5ead2)',
+                        border: '1px solid #dec281',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 6,
+                      }}
+                      data-testid="fish-awakening-panel"
+                    >
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                        <div style={{ fontSize: 12.5, fontWeight: 800, color: '#754b04' }}>
+                          ★ Thức Tỉnh Huyết Mạch ({stars}/{MAX_AWAKENING_STARS} sao)
+                        </div>
+                        <span style={{ fontSize: 11.5, color: '#6b532d', fontWeight: 600 }}>
+                          Mảnh {species.vnName}: <strong>{speciesShardCount}</strong>
+                        </span>
+                      </div>
+                      <div style={{ fontSize: 11.5, color: '#5b4b32', lineHeight: 1.4 }}>
+                        Mỗi bậc sao tăng vĩnh viễn <strong>+8% HP/ATK/DEF</strong>, <strong>+4% SPD</strong> và{' '}
+                        <strong>+12% Sát thương Kỹ năng</strong> (hiện tại: +{stars * 12}% ST Kỹ năng).
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn-coral btn-sm"
+                        disabled={isMax || busyAwaken || speciesShardCount < nextCost.shards}
+                        onClick={() => void handleAwakenFish()}
+                        data-testid="awaken-fish-btn"
+                      >
+                        <Sparkles size={14} />
+                        <span>
+                          {isMax
+                            ? '✓ Đã đạt Thức Tỉnh Đỉnh Cao (★5)'
+                            : busyAwaken
+                              ? 'Đang Thức Tỉnh...'
+                              : `Thức Tỉnh lên ★${stars + 1} (${nextCost.shards} Mảnh + ${nextCost.gold}g)`}
+                        </span>
+                      </button>
+                    </div>
+                  );
+                })()}
               </section>
 
               {/* 3. PERSONALITY & CLEAR GAMEPLAY IMPACT */}
@@ -721,18 +921,21 @@ export function FullFishDetailModal({
                       </button>
                     )}
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(195px, 1fr))', gap: 8 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 8 }}>
                     {relicCatalog.map((relic) => {
                       const isEquipped = detail.equippedRelicCode === relic.code;
                       const isOwned = (ownedRelics[relic.code] ?? 0) > 0;
+                      const rLevel = relicLevels[relic.code] ?? 0;
+                      const effRelic = getRelicEffectiveBonuses(relic.code, rLevel);
+                      const upCost = relicUpgradeCost(rLevel);
                       const bonusParts = [
-                        relic.hpPct ? `+${relic.hpPct}% HP` : null,
-                        relic.atkPct ? `+${relic.atkPct}% ATK` : null,
-                        relic.defPct ? `+${relic.defPct}% DEF` : null,
-                        relic.spdPct ? `+${relic.spdPct}% SPD` : null,
-                        relic.critAdd ? `+${relic.critAdd}% CRIT` : null,
-                        relic.resAdd ? `+${relic.resAdd}% RES` : null,
-                        relic.exhibitionBonusPct ? `+${relic.exhibitionBonusPct}% Thi Đẹp` : null,
+                        effRelic?.hpPct ? `+${effRelic.hpPct}% HP` : null,
+                        effRelic?.atkPct ? `+${effRelic.atkPct}% ATK` : null,
+                        effRelic?.defPct ? `+${effRelic.defPct}% DEF` : null,
+                        effRelic?.spdPct ? `+${effRelic.spdPct}% SPD` : null,
+                        effRelic?.critAdd ? `+${effRelic.critAdd}% CRIT` : null,
+                        effRelic?.resAdd ? `+${effRelic.resAdd}% RES` : null,
+                        effRelic?.exhibitionBonusPct ? `+${effRelic.exhibitionBonusPct}% Thi Đẹp` : null,
                       ]
                         .filter(Boolean)
                         .join(' · ');
@@ -753,7 +956,10 @@ export function FullFishDetailModal({
                           <div>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
                               <strong style={{ fontSize: 12.5, color: 'var(--text-on-light-primary)' }}>
-                                {relic.vnName}
+                                {relic.vnName}{' '}
+                                {rLevel > 0 && (
+                                  <span style={{ color: '#b85c0b', fontWeight: 800 }}>+{rLevel}</span>
+                                )}
                               </strong>
                               <span
                                 style={{
@@ -776,25 +982,73 @@ export function FullFishDetailModal({
                             <div style={{ fontSize: 11, color: '#1b6d5e', fontWeight: 600, marginTop: 2 }}>
                               {bonusParts}
                             </div>
-                            <div style={{ fontSize: 11, color: 'var(--text-on-light-muted)', marginTop: 2, lineHeight: 1.35 }}>
-                              {relic.description}
+                            {effRelic && effRelic.unlockedAffixes.length > 0 && (
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginTop: 4 }}>
+                                {effRelic.unlockedAffixes.map((aff) => (
+                                  <span
+                                    key={aff}
+                                    style={{
+                                      fontSize: 10,
+                                      fontWeight: 700,
+                                      color: '#7c4804',
+                                      background: '#f9ebd0',
+                                      padding: '2px 5px',
+                                      borderRadius: 5,
+                                    }}
+                                  >
+                                    ✦ {aff}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                            <div style={{ fontSize: 10.5, color: 'var(--text-on-light-muted)', marginTop: 3, lineHeight: 1.35 }}>
+                              {rLevel < 3
+                                ? 'Mốc +3 mở Hút máu 8% • +6 Khiên 12% • +10 +14% ST Kỹ năng'
+                                : relic.description}
                             </div>
                           </div>
-                          <button
-                            type="button"
-                            className={`btn btn-sm ${isEquipped ? 'btn-ghost-light' : 'btn-primary'}`}
-                            disabled={isEquipped || busyRelic !== null}
-                            onClick={() => void handleEquipRelic(relic.code)}
-                            data-testid={`equip-relic-${relic.code}`}
-                          >
-                            {isEquipped
-                              ? '✓ Đang mang'
-                              : busyRelic === relic.code
-                                ? 'Đang gắn...'
-                                : isOwned
-                                  ? 'Trang bị ngay'
-                                  : `Rèn & Gắn (${relic.priceGold}g)`}
-                          </button>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                            <button
+                              type="button"
+                              className={`btn btn-sm ${isEquipped ? 'btn-ghost-light' : 'btn-primary'}`}
+                              disabled={isEquipped || busyRelic !== null}
+                              onClick={() => void handleEquipRelic(relic.code)}
+                              data-testid={`equip-relic-${relic.code}`}
+                            >
+                              {isEquipped
+                                ? '✓ Đang mang'
+                                : busyRelic === relic.code
+                                  ? 'Đang gắn...'
+                                  : isOwned
+                                    ? 'Trang bị ngay'
+                                    : `Rèn & Gắn (${relic.priceGold}g)`}
+                            </button>
+                            {isOwned && (
+                              <button
+                                type="button"
+                                className="btn btn-ghost-light btn-sm"
+                                style={{
+                                  minHeight: 28,
+                                  fontSize: 11,
+                                  borderColor: '#d9a441',
+                                  color: '#7d4d06',
+                                  background: '#fcf3e0',
+                                }}
+                                disabled={rLevel >= MAX_RELIC_LEVEL || busyUpgradeRelic !== null}
+                                onClick={() => void handleUpgradeRelic(relic.code)}
+                                data-testid={`upgrade-relic-${relic.code}`}
+                              >
+                                <Hammer size={12} />
+                                <span>
+                                  {rLevel >= MAX_RELIC_LEVEL
+                                    ? `Đạt đỉnh +${MAX_RELIC_LEVEL}`
+                                    : busyUpgradeRelic === relic.code
+                                      ? 'Đang rèn...'
+                                      : `Cường hóa +${rLevel + 1} (${upCost.gold}g · ${upCost.ecologyPoints} ST)`}
+                                </span>
+                              </button>
+                            )}
+                          </div>
                         </div>
                       );
                     })}

@@ -18,6 +18,7 @@ import { AdminModule } from './modules/admin/admin.module';
 import { RealtimeModule } from './modules/realtime/realtime.module';
 import { GuildModule } from './modules/guild/guild.module';
 import { EventModule } from './modules/event/event.module';
+import { ExpeditionModule } from './modules/expedition/expedition.module';
 
 @Controller('health')
 class HealthController {
@@ -49,6 +50,7 @@ class HealthController {
     QuestModule,
     GuildModule,
     EventModule,
+    ExpeditionModule,
     AdminModule,
   ],
   controllers: [HealthController],
