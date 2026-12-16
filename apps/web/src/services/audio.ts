@@ -164,6 +164,19 @@ class ThuyTocAudioEngine {
     this.playTone(440, 'triangle', 0.09, 0.08 * this.volume, 680);
     this.playTone(720, 'sine', 0.14, 0.09 * this.volume, 1120, 0.05);
   }
+
+  /**
+   * Crisp CS:GO-style roulette reel click as each fish card crosses the center needle
+   */
+  playRouletteTick(isRareSlot = false): void {
+    this.startAmbientBgm();
+    if (isRareSlot) {
+      this.playTone(980, 'triangle', 0.045, 0.11 * this.volume, 620);
+      this.playTone(1480, 'sine', 0.055, 0.06 * this.volume, 1180, 0.008);
+    } else {
+      this.playTone(740, 'triangle', 0.036, 0.085 * this.volume, 410);
+    }
+  }
 }
 
 export const soundEngine = new ThuyTocAudioEngine();

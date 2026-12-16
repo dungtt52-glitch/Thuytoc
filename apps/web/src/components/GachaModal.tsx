@@ -21,6 +21,7 @@ import { getSpeciesById } from '@thuytoc/game-data';
 import { api, ApiClientError } from '../services/api';
 import { soundEngine } from '../services/audio';
 import { FishPortrait } from './FishPortrait';
+import { GachaRouletteReel } from './GachaRouletteReel';
 import { RarityBadge } from './RarityBadge';
 import { StatusBadge } from './StatusBadge';
 
@@ -52,6 +53,8 @@ export function GachaModal({
   const [showRates, setShowRates] = useState(false);
   const [loading, setLoading] = useState(false);
   const [pulling, setPulling] = useState(false);
+  const [fastMode, setFastMode] = useState(false);
+  const [spinningItems, setSpinningItems] = useState<GachaPullItemDto[] | null>(null);
   const [revealItems, setRevealItems] = useState<GachaPullItemDto[] | null>(null);
   const [placingId, setPlacingId] = useState<string | null>(null);
   const [exchangingKey, setExchangingKey] = useState<string | null>(null);
@@ -60,6 +63,7 @@ export function GachaModal({
     if (!open) return;
     let cancelled = false;
     setLoading(true);
+    setSpinningItems(null);
     setRevealItems(null);
 
     api
@@ -97,11 +101,11 @@ export function GachaModal({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !pulling) onClose();
+      if (e.key === 'Escape' && !pulling && !spinningItems) onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [open, pulling, onClose]);
+  }, [open, pulling, spinningItems, onClose]);
 
   if (!open) return null;
 
@@ -127,9 +131,31 @@ export function GachaModal({
   const currencyLabel =
     effectiveCurrency === 'TICKET' ? 'Vé' : effectiveCurrency === 'JADE' ? 'Ngọc' : 'Vàng';
 
+  const finishReveal = (items: GachaPullItemDto[], playChime: boolean) => {
+    setSpinningItems(null);
+    setRevealItems(items);
+    const topRarity = items.some((x) => x.rarity === 'UR')
+      ? 'UR'
+      : items.some((x) => x.rarity === 'SSR')
+        ? 'SSR'
+        : items.some((x) => x.rarity === 'SR')
+          ? 'SR'
+          : 'R/N';
+    if (playChime) {
+      soundEngine.playGachaChime(topRarity === 'UR' || topRarity === 'SSR');
+    }
+    const shinyCount = items.filter((x) => x.fish.isHuyenQuang).length;
+    onToast(
+      'ok',
+      `Triệu hồi ${items.length} cá Việt thành công!`,
+      `Cao nhất: ${topRarity}${shinyCount > 0 ? ` · ${shinyCount} ✦ Huyền Quang!` : ''} · Đã lưu toàn bộ cá & Mảnh cá vào Kho.`,
+    );
+  };
+
   const handlePull = async (count: 1 | 10) => {
-    if (!activeBanner || pulling) return;
+    if (!activeBanner || pulling || spinningItems) return;
     setPulling(true);
+    setRevealItems(null);
     try {
       const res = await api.pullGacha({
         bannerCode: activeBanner.code,
@@ -143,20 +169,11 @@ export function GachaModal({
           b.bannerType === activeBanner.bannerType ? { ...b, pityState: res.pityState } : b,
         ),
       );
-      setRevealItems(res.items);
-      const topRarity = res.items.some((x) => x.rarity === 'UR')
-        ? 'UR'
-        : res.items.some((x) => x.rarity === 'SSR')
-          ? 'SSR'
-          : res.items.some((x) => x.rarity === 'SR')
-            ? 'SR'
-            : 'R/N';
-      soundEngine.playGachaChime(topRarity === 'UR' || topRarity === 'SSR');
-      onToast(
-        'ok',
-        `Triệu hồi ${count} cá Việt thành công!`,
-        `Cao nhất: ${topRarity} · Đã lưu toàn bộ cá thể & Mảnh cá vào Kho.`,
-      );
+      if (fastMode) {
+        finishReveal(res.items, true);
+      } else {
+        setSpinningItems(res.items);
+      }
     } catch (err: unknown) {
       onToast(
         'error',
@@ -208,7 +225,7 @@ export function GachaModal({
       aria-label="Triệu hồi Gacha Cá Việt"
       data-testid="gacha-modal"
       onClick={(e) => {
-        if (e.target === e.currentTarget && !pulling) onClose();
+        if (e.target === e.currentTarget && !pulling && !spinningItems) onClose();
       }}
     >
       <div className="gacha-modal hud-glass-elevated">
@@ -242,7 +259,7 @@ export function GachaModal({
             type="button"
             className="btn btn-ghost-dark btn-icon btn-sm"
             onClick={onClose}
-            disabled={pulling}
+            disabled={pulling || Boolean(spinningItems)}
             aria-label="Đóng Gacha"
           >
             <X size={18} />
@@ -300,6 +317,7 @@ export function GachaModal({
                     key={b.code}
                     type="button"
                     className={`btn btn-sm ${b.code === activeBanner.code ? 'btn-primary' : 'btn-ghost-dark'}`}
+                    disabled={Boolean(spinningItems)}
                     onClick={() => {
                       setSelectedCode(b.code);
                       setRevealItems(null);
@@ -311,8 +329,14 @@ export function GachaModal({
                 ))}
               </div>
 
-              {/* Reveal Overlay OR Active Banner Artwork */}
-              {revealItems ? (
+              {/* CS:GO Roulette Reel OR Reveal Overlay OR Active Banner Artwork */}
+              {spinningItems ? (
+                <GachaRouletteReel
+                  items={spinningItems}
+                  featuredSpeciesIds={activeBanner.featuredSpeciesIds}
+                  onComplete={() => finishReveal(spinningItems, false)}
+                />
+              ) : revealItems ? (
                 <section
                   style={{
                     padding: 16,
@@ -348,8 +372,18 @@ export function GachaModal({
                           className={`reveal-card ${isRare ? 'reveal-card-rare' : ''}`}
                           data-testid={`reveal-fish-${item.fish.speciesId}`}
                         >
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <RarityBadge rarity={item.rarity} />
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                              <RarityBadge rarity={item.rarity} />
+                              {item.fish.isHuyenQuang && (
+                                <span
+                                  style={{ fontSize: 10.5, fontWeight: 800, color: '#ffe38c' }}
+                                  title="✦ Huyền Quang: +12% Triển Lãm · 18% di truyền · +15 Sinh Thái khi phóng sinh"
+                                >
+                                  ✦ HQ
+                                </span>
+                              )}
+                            </div>
                             <span style={{ fontSize: 11, color: 'var(--text-on-dark-muted)' }}>
                               {item.fish.gender === 'MALE' ? '♂ Đực' : '♀ Cái'}
                             </span>
@@ -406,7 +440,7 @@ export function GachaModal({
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
                       <div>
                         <span className="status-badge status-info" style={{ marginBottom: 6 }}>
-                          {activeBanner.bannerType === 'FEATURED_FISH' ? 'Tăng Tỷ Lệ Đặc Biệt' : 'Banner Chuẩn 10 Loài Việt'}
+                          {activeBanner.bannerType === 'FEATURED_FISH' ? 'Tăng Tỷ Lệ Đặc Biệt' : 'Banner Chuẩn 15 Loài Việt'}
                         </span>
                         <h3 style={{ margin: '4px 0 4px', fontFamily: 'var(--font-display)', fontSize: 24, color: '#fffdf7' }}>
                           {activeBanner.title}
@@ -577,25 +611,47 @@ export function GachaModal({
                   )}
                 </div>
 
-                <div style={{ display: 'flex', gap: 10 }}>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <label
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      fontSize: 12.5,
+                      color: 'var(--text-on-dark-secondary)',
+                      cursor: 'pointer',
+                      userSelect: 'none',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={fastMode}
+                      onChange={(e) => setFastMode(e.target.checked)}
+                      data-testid="gacha-fast-mode-checkbox"
+                      style={{ accentColor: '#e2b453', cursor: 'pointer' }}
+                    />
+                    <span>Quay nhanh</span>
+                  </label>
                   <button
                     type="button"
                     className="btn btn-ghost-dark"
-                    disabled={pulling || currentBalance < unitCost}
+                    disabled={pulling || Boolean(spinningItems) || currentBalance < unitCost}
                     onClick={() => void handlePull(1)}
                     data-testid="gacha-pull-1-btn"
                   >
-                    {pulling ? 'Đang triệu hồi...' : `Quay ×1 (${unitCost} ${currencyLabel})`}
+                    {pulling ? 'Đang triệu hồi...' : spinningItems ? 'Đang quay...' : `Quay ×1 (${unitCost} ${currencyLabel})`}
                   </button>
                   <button
                     type="button"
                     className="btn btn-coral"
-                    disabled={pulling || currentBalance < unitCost * 10}
+                    disabled={pulling || Boolean(spinningItems) || currentBalance < unitCost * 10}
                     onClick={() => void handlePull(10)}
                     data-testid="gacha-pull-10-btn"
                   >
                     <Sparkles size={16} />
-                    <span>{pulling ? 'Đang triệu hồi...' : `Quay ×10 (${unitCost * 10} ${currencyLabel})`}</span>
+                    <span>
+                      {pulling ? 'Đang triệu hồi...' : spinningItems ? 'Đang quay...' : `Quay ×10 (${unitCost * 10} ${currencyLabel})`}
+                    </span>
                   </button>
                 </div>
               </div>

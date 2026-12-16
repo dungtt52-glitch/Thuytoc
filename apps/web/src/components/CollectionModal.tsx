@@ -22,6 +22,8 @@ import { QuickFishDrawer } from './QuickFishDrawer';
 import { RarityBadge } from './RarityBadge';
 import { StatusBadge } from './StatusBadge';
 
+const BULK_MAX_BATCH = 500;
+
 const RELEASE_PREVIEW: Record<Rarity, { gold: number; eco: number; shards: number }> = {
   N: { gold: 45, eco: 15, shards: 4 },
   R: { gold: 90, eco: 25, shards: 8 },
@@ -90,7 +92,7 @@ export function CollectionModal({
   const [releaseCandidate, setReleaseCandidate] = useState<FishDto | null>(null);
   const [releasing, setReleasing] = useState(false);
 
-  // Bulk release & threshold filter state
+  // Bulk release & smart threshold filter state
   const [bulkMode, setBulkMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkMaxRarity, setBulkMaxRarity] = useState<'N' | 'R' | 'SR' | 'SSR'>('R');
@@ -150,43 +152,92 @@ export function CollectionModal({
     [fishes],
   );
 
+  // Strictly distinguish in-any-aquarium vs truly in storage
   const filtered = useMemo(() => {
     return fishes.filter((f) => {
       if (speciesFilter !== 'ALL' && f.speciesId !== speciesFilter) return false;
       if (rarityFilter !== 'ALL' && f.rarity !== rarityFilter) return false;
-      const inTank = f.inAquariumId === aquariumId;
-      if (locationFilter === 'IN_TANK' && !inTank) return false;
-      if (locationFilter === 'STORAGE' && inTank) return false;
+      const inAnyTank = Boolean(f.inAquariumId);
+      if (locationFilter === 'IN_TANK' && !inAnyTank) return false;
+      if (locationFilter === 'STORAGE' && inAnyTank) return false;
       return true;
     });
-  }, [aquariumId, fishes, locationFilter, rarityFilter, speciesFilter]);
+  }, [fishes, locationFilter, rarityFilter, speciesFilter]);
 
   const isEligibleForRelease = (f: FishDto): boolean =>
-    f.inAquariumId === null && f.lockState === LockState.FREE;
+    !f.inAquariumId && f.lockState === LockState.FREE;
 
-  // Fish matching the smart bulk-release threshold rules (respecting current species filter + safety guards)
-  const ruleMatchedIds = useMemo(() => {
-    const maxCap = Math.min(100, Math.max(0, fishes.length - 1));
+  // Evaluate smart threshold rule + exact per-fish skip reason so NOTHING is mysterious!
+  const ruleEvaluation = useMemo(() => {
+    const maxCap = Math.min(BULK_MAX_BATCH, Math.max(0, fishes.length - 1));
     const maxRank = RARITY_RANK[bulkMaxRarity];
     const lvlLimit = bulkLevelBelow === 'ANY' ? null : Number(bulkLevelBelow);
     const atkLimit = bulkAtkBelow === 'ANY' ? null : Number(bulkAtkBelow);
     const powerLimit = bulkPowerBelow === 'ANY' ? null : Number(bulkPowerBelow);
 
-    const matched: string[] = [];
+    const matchedIds: string[] = [];
+    const skipReasonMap = new Map<string, string>();
+    let skippedHuyenQuang = 0;
+    let skippedRelic = 0;
+    let skippedBred = 0;
+    let skippedInTank = 0;
+    let skippedLocked = 0;
+    let skippedCap = 0;
+
     for (const f of fishes) {
-      if (!isEligibleForRelease(f)) continue;
       if (speciesFilter !== 'ALL' && f.speciesId !== speciesFilter) continue;
+      if (rarityFilter !== 'ALL' && f.rarity !== rarityFilter) continue;
       if (RARITY_RANK[f.rarity] > maxRank) continue;
       if (lvlLimit !== null && f.level >= lvlLimit) continue;
       if (atkLimit !== null && f.combatStats.atk >= atkLimit) continue;
       if (powerLimit !== null && computeCombatPower(f) >= powerLimit) continue;
-      if (protectHuyenQuang && f.isHuyenQuang) continue;
-      if (protectRelic && f.equippedRelicCode) continue;
-      if (protectBred && f.generation > 0) continue;
-      matched.push(f.fishId);
-      if (matched.length >= maxCap) break;
+
+      if (f.inAquariumId) {
+        skippedInTank += 1;
+        skipReasonMap.set(f.fishId, 'Đang trong hồ');
+        continue;
+      }
+      if (f.lockState !== LockState.FREE) {
+        skippedLocked += 1;
+        skipReasonMap.set(f.fishId, `Đang khóa (${f.lockState})`);
+        continue;
+      }
+      if (protectHuyenQuang && f.isHuyenQuang) {
+        skippedHuyenQuang += 1;
+        skipReasonMap.set(f.fishId, '🛡 Giữ ✦ Huyền Quang');
+        continue;
+      }
+      if (protectRelic && f.equippedRelicCode) {
+        skippedRelic += 1;
+        skipReasonMap.set(f.fishId, '🛡 Giữ Thủy Bảo');
+        continue;
+      }
+      if (protectBred && f.generation > 0) {
+        skippedBred += 1;
+        skipReasonMap.set(f.fishId, `🛡 Giữ đời F${f.generation}`);
+        continue;
+      }
+      if (matchedIds.length >= maxCap) {
+        skippedCap += 1;
+        skipReasonMap.set(
+          f.fishId,
+          fishes.length - 1 <= matchedIds.length ? '🛡 Giữ cá cuối' : `Tối đa ${BULK_MAX_BATCH}/đợt`,
+        );
+        continue;
+      }
+      matchedIds.push(f.fishId);
     }
-    return matched;
+
+    return {
+      matchedIds,
+      skipReasonMap,
+      skippedHuyenQuang,
+      skippedRelic,
+      skippedBred,
+      skippedInTank,
+      skippedLocked,
+      skippedCap,
+    };
   }, [
     bulkAtkBelow,
     bulkLevelBelow,
@@ -196,8 +247,15 @@ export function CollectionModal({
     protectBred,
     protectHuyenQuang,
     protectRelic,
+    rarityFilter,
     speciesFilter,
   ]);
+
+  // AUTO-SYNC selection whenever bulkMode is active and the user changes ANY threshold or protection rule!
+  useEffect(() => {
+    if (!bulkMode) return;
+    setSelectedIds(ruleEvaluation.matchedIds);
+  }, [bulkMode, ruleEvaluation.matchedIds]);
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
 
@@ -238,15 +296,17 @@ export function CollectionModal({
 
   if (!open) return null;
 
-  const maxAllowedSelection = Math.min(100, Math.max(0, fishes.length - 1));
+  const maxAllowedSelection = Math.min(BULK_MAX_BATCH, Math.max(0, fishes.length - 1));
 
   const toggleBulkMode = () => {
     const next = !bulkMode;
     setBulkMode(next);
-    setSelectedIds([]);
     if (next) {
       setLocationFilter('STORAGE');
+      setRarityFilter('ALL');
       setInspectedFishId(null);
+    } else {
+      setSelectedIds([]);
     }
   };
 
@@ -271,7 +331,7 @@ export function CollectionModal({
           'Đạt giới hạn chọn phóng sinh',
           fishes.length - 1 <= prev.length
             ? 'Phải giữ lại ít nhất 1 con cá trong tài khoản!'
-            : 'Mỗi đợt phóng sinh hàng loạt tối đa 100 cá thể.',
+            : `Mỗi đợt phóng sinh hàng loạt tối đa ${BULK_MAX_BATCH} cá thể.`,
         );
         return prev;
       }
@@ -280,16 +340,10 @@ export function CollectionModal({
   };
 
   const handleApplyRuleSelection = () => {
-    if (ruleMatchedIds.length === 0) {
-      onToast('info', 'Không có cá nào khớp ngưỡng lọc', 'Hãy nới rộng điều kiện độ hiếm hoặc chỉ số để chọn.');
-      return;
+    setSelectedIds(ruleEvaluation.matchedIds);
+    if (ruleEvaluation.matchedIds.length === 0) {
+      onToast('info', 'Không có cá nào khớp ngưỡng lọc', 'Thử bỏ tích "Giữ lại..." hoặc nới rộng độ hiếm / chỉ số.');
     }
-    setSelectedIds(ruleMatchedIds);
-    onToast(
-      'info',
-      `Đã chọn nhanh ${ruleMatchedIds.length} cá trong kho`,
-      'Kiểm tra lại danh sách rồi bấm "Phóng sinh" ở thanh bên dưới.',
-    );
   };
 
   const handleToggleTank = async (fish: FishDto) => {
@@ -371,6 +425,14 @@ export function CollectionModal({
   const releaseReward = releaseCandidate
     ? RELEASE_PREVIEW[releaseCandidate.rarity] ?? RELEASE_PREVIEW.N
     : null;
+
+  const skippedNotes: string[] = [];
+  if (ruleEvaluation.skippedHuyenQuang > 0) skippedNotes.push(`${ruleEvaluation.skippedHuyenQuang} ✦ Huyền Quang`);
+  if (ruleEvaluation.skippedRelic > 0) skippedNotes.push(`${ruleEvaluation.skippedRelic} gắn Thủy Bảo`);
+  if (ruleEvaluation.skippedBred > 0) skippedNotes.push(`${ruleEvaluation.skippedBred} lai tạo F1+`);
+  if (ruleEvaluation.skippedInTank > 0) skippedNotes.push(`${ruleEvaluation.skippedInTank} đang trong hồ`);
+  if (ruleEvaluation.skippedLocked > 0) skippedNotes.push(`${ruleEvaluation.skippedLocked} đang khóa`);
+  if (ruleEvaluation.skippedCap > 0) skippedNotes.push(`${ruleEvaluation.skippedCap} vượt giới hạn đợt`);
 
   return (
     <div
@@ -500,14 +562,24 @@ export function CollectionModal({
               borderBottom: '1px solid #e1ccb5',
               display: 'flex',
               flexDirection: 'column',
-              gap: 10,
+              gap: 9,
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <Filter size={15} color="#9c3a2b" />
-              <strong style={{ fontSize: 13.5, color: '#6b271c' }}>
-                Lọc nhanh cá dưới ngưỡng để phóng sinh (chỉ áp dụng cá đang trong Kho):
-              </strong>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Filter size={15} color="#9c3a2b" />
+                <strong style={{ fontSize: 13.5, color: '#6b271c' }}>
+                  Tự động chọn cá dưới ngưỡng (đổi bộ lọc là tích ngay, tối đa {BULK_MAX_BATCH} cá/đợt):
+                </strong>
+              </div>
+              {skippedNotes.length > 0 && (
+                <span
+                  style={{ fontSize: 12, color: '#7c4c1b', fontWeight: 600 }}
+                  data-testid="bulk-skipped-summary"
+                >
+                  Đang tự giữ lại: {skippedNotes.join(' · ')}
+                </span>
+              )}
             </div>
 
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -626,7 +698,7 @@ export function CollectionModal({
                   data-testid="bulk-select-by-rule-btn"
                 >
                   <CheckSquare size={14} />
-                  <span>Chọn theo bộ lọc ({ruleMatchedIds.length} con)</span>
+                  <span>Áp lại bộ lọc ({ruleEvaluation.matchedIds.length} con)</span>
                 </button>
                 <button
                   type="button"
@@ -654,13 +726,16 @@ export function CollectionModal({
           ) : (
             <div className="collection-grid">
               {filtered.map((fish) => {
-                const inTank = fish.inAquariumId === aquariumId;
+                const inCurrentTank = fish.inAquariumId === aquariumId;
+                const inOtherTank = Boolean(fish.inAquariumId) && !inCurrentTank;
+                const inAnyTank = inCurrentTank || inOtherTank;
                 const isBusy = busyFishId === fish.fishId;
                 const isInspected = inspectedFishId === fish.fishId;
                 const isSelected = selectedSet.has(fish.fishId);
                 const eligible = isEligibleForRelease(fish);
                 const relic = fish.equippedRelicCode ? RELIC_MAP[fish.equippedRelicCode] : null;
                 const power = computeCombatPower(fish);
+                const skipReason = bulkMode && !isSelected ? ruleEvaluation.skipReasonMap.get(fish.fishId) : undefined;
 
                 return (
                   <article
@@ -684,7 +759,7 @@ export function CollectionModal({
                         ? '#c84b3c'
                         : isInspected
                           ? '#d4664e'
-                          : inTank
+                          : inAnyTank
                             ? '#2b9b8a'
                             : 'var(--border-ceramic)',
                       boxShadow: isSelected
@@ -725,10 +800,10 @@ export function CollectionModal({
                         style={{
                           fontSize: 11.5,
                           fontWeight: 700,
-                          color: inTank ? '#1b6f5c' : 'var(--text-on-light-muted)',
+                          color: inAnyTank ? '#1b6f5c' : 'var(--text-on-light-muted)',
                         }}
                       >
-                        {inTank ? '● Trong hồ' : '○ Kho cá'}
+                        {inCurrentTank ? '● Trong hồ' : inOtherTank ? '● Hồ khác' : '○ Kho cá'}
                       </span>
                     </div>
 
@@ -770,6 +845,23 @@ export function CollectionModal({
                           <span>{relic.vnName}</span>
                         </div>
                       )}
+                      {skipReason && (
+                        <div
+                          style={{
+                            marginTop: 4,
+                            display: 'inline-block',
+                            fontSize: 11,
+                            fontWeight: 700,
+                            padding: '2px 7px',
+                            borderRadius: 99,
+                            background: '#f7ead4',
+                            border: '1px solid #d9b882',
+                            color: '#7a4d0e',
+                          }}
+                        >
+                          {skipReason}
+                        </div>
+                      )}
                     </div>
 
                     <div style={{ display: 'flex', gap: 6, marginTop: 'auto', paddingTop: 4 }}>
@@ -786,7 +878,7 @@ export function CollectionModal({
                             }}
                           >
                             {!eligible
-                              ? inTank
+                              ? inAnyTank
                                 ? 'Đang trong hồ'
                                 : 'Đang khóa'
                               : isSelected
@@ -810,20 +902,28 @@ export function CollectionModal({
                         <>
                           <button
                             type="button"
-                            className={`btn btn-sm ${inTank ? 'btn-ghost-light' : 'btn-primary'}`}
+                            className={`btn btn-sm ${inCurrentTank ? 'btn-ghost-light' : 'btn-primary'}`}
                             style={{ flex: 1, minHeight: 34, fontSize: 12 }}
-                            disabled={isBusy || (!inTank && aquariumFishCount >= 8)}
+                            disabled={isBusy || inOtherTank || (!inCurrentTank && aquariumFishCount >= 8)}
                             onClick={(e) => {
                               e.stopPropagation();
                               void handleToggleTank(fish);
                             }}
                             data-testid={`toggle-tank-btn-${fish.fishId}`}
                           >
-                            {inTank ? <ArrowDownToLine size={13} /> : <ArrowUpFromLine size={13} />}
-                            <span>{isBusy ? 'Đang chuyển...' : inTank ? 'Cất kho' : 'Thả vào hồ'}</span>
+                            {inCurrentTank ? <ArrowDownToLine size={13} /> : <ArrowUpFromLine size={13} />}
+                            <span>
+                              {isBusy
+                                ? 'Đang chuyển...'
+                                : inCurrentTank
+                                  ? 'Cất kho'
+                                  : inOtherTank
+                                    ? 'Ở hồ khác'
+                                    : 'Thả vào hồ'}
+                            </span>
                           </button>
 
-                          {!inTank && fish.lockState === LockState.FREE && fishes.length > 1 && (
+                          {!inAnyTank && fish.lockState === LockState.FREE && fishes.length > 1 && (
                             <button
                               type="button"
                               className="btn btn-ghost-light btn-sm"
@@ -895,7 +995,7 @@ export function CollectionModal({
                     <strong style={{ color: '#ffd399' }}>+{selectedSummary.shards} Mảnh cá</strong>
                   </>
                 ) : (
-                  'Bấm vào từng thẻ cá trong kho hoặc bấm "Chọn theo bộ lọc" để chọn nhanh nhiều cá.'
+                  'Đổi bộ lọc phía trên hoặc bấm trực tiếp vào thẻ cá trong kho để chọn phóng sinh.'
                 )}
               </div>
             </div>
@@ -924,7 +1024,7 @@ export function CollectionModal({
           allFish={aquariumFish}
           relationships={aquariumRelationships}
           interacting={interactingFishId === inspectedFish.fishId}
-          inTank={inspectedFish.inAquariumId === aquariumId}
+          inTank={Boolean(inspectedFish.inAquariumId)}
           canPlaceInTank={aquariumFishCount < 8}
           busyTankToggle={busyFishId === inspectedFish.fishId}
           elevatedOverModal

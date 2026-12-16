@@ -19,7 +19,7 @@ class EquipRelicDto {
 class ReleaseBulkDto {
   @IsArray()
   @ArrayMinSize(1, { message: 'Vui lòng chọn ít nhất 1 cá thể để phóng sinh.' })
-  @ArrayMaxSize(100, { message: 'Mỗi lần phóng sinh hàng loạt tối đa 100 cá thể.' })
+  @ArrayMaxSize(500, { message: 'Mỗi lần phóng sinh hàng loạt tối đa 500 cá thể.' })
   @IsString({ each: true })
   fishIds: string[];
 }
