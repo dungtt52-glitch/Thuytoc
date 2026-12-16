@@ -250,4 +250,53 @@ test('Phase 6 E2E: Interactive Siphon (Fish Waste) & Glass Algae Scraper Manual 
   assert.equal(grantRes.status, 200);
   assert.equal(grantRes.json.data!.granted.jade, 500);
   assert.equal(grantRes.json.data!.wallet.jade, meBeforeGrant.json.data!.wallet.jade + 500);
+
+  // 9. Tank-Only Battle Roster Enforcement:
+  // Remaining fish from step 7 is in storage (not in aquarium) -> battle MUST reject with 400 FISH_NOT_IN_AQUARIUM
+  const storageFishLeft = await req<Array<{ fishId: string; inAquariumId: string | null }>>('/fish', { token });
+  assert.equal(storageFishLeft.status, 200);
+  const storageOnlyId = storageFishLeft.json.data!.find((f) => !f.inAquariumId)?.fishId;
+  assert.ok(storageOnlyId, 'Should have a storage fish to verify tank-only battle guard');
+  const blockedBattle = await req('/battles/start', {
+    method: 'POST',
+    token,
+    body: { mode: 'PVE', stageCode: 'PVE_AO_LANG', squadFishIds: [storageOnlyId] },
+  });
+  assert.equal(blockedBattle.status, 400);
+  assert.equal(blockedBattle.json.error?.code, 'FISH_NOT_IN_AQUARIUM');
+
+  // 10. Friend Visit Clean Tank API + Cooldown Guard:
+  const regFriend = await req<{ accessToken: string; user: { id: string } }>('/auth/register', {
+    method: 'POST',
+    body: {
+      email: `p6f_${suffix}@thuytoc.vn`,
+      username: `p6f_${suffix}`,
+      password: 'Password123!',
+    },
+  });
+  assert.equal(regFriend.status, 201);
+  const friendUserId = regFriend.json.data!.user.id;
+
+  const cleanFriend1 = await req<{
+    cleaned: boolean;
+    rewardGold: number;
+    rewardEcology: number;
+    aquariumEnvironment: { cleanliness: number; waterQuality: number; ecologyScore: number };
+  }>(`/social/visit/${friendUserId}/clean-tank`, {
+    method: 'POST',
+    token,
+  });
+  assert.equal(cleanFriend1.status, 200);
+  assert.equal(cleanFriend1.json.data!.cleaned, true);
+  assert.equal(cleanFriend1.json.data!.rewardGold, 35);
+  assert.equal(cleanFriend1.json.data!.rewardEcology, 12);
+  assert.ok(cleanFriend1.json.data!.aquariumEnvironment.cleanliness >= 90);
+
+  // Immediate repeat clean on same friend rejected by 2h cooldown
+  const cleanFriend2 = await req(`/social/visit/${friendUserId}/clean-tank`, {
+    method: 'POST',
+    token,
+  });
+  assert.equal(cleanFriend2.status, 400);
+  assert.equal(cleanFriend2.json.error?.code, 'FRIEND_CLEAN_COOLDOWN');
 });

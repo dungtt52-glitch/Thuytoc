@@ -773,6 +773,7 @@ export interface RealtimePushEvent {
     | 'AUCTION_OUTBID'
     | 'FRIEND_REQUEST'
     | 'FRIEND_GIFT'
+    | 'FRIEND_CLEANED_TANK'
     | 'TRADE_UPDATE'
     | 'GUILD_UPDATE';
   title: string;

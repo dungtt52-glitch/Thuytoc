@@ -69,6 +69,12 @@ export class MultiplayerController {
     return this.multiplayerService.giftFoodToTank(user.sub, targetUserId);
   }
 
+  @Post('visit/:targetUserId/clean-tank')
+  @HttpCode(200)
+  cleanFriendTank(@CurrentUser() user: AuthUserPayload, @Param('targetUserId') targetUserId: string) {
+    return this.multiplayerService.cleanFriendTank(user.sub, targetUserId);
+  }
+
   @Get('leaderboard')
   leaderboard(@Query('category') category?: string) {
     const valid =

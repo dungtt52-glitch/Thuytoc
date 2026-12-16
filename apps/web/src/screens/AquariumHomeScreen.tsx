@@ -385,10 +385,10 @@ export function AquariumHomeScreen({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [activeDrawer, activeTankBattle, activeTool, adminOpen, battleOpen, breedingOpen, careTab, codexOpen, collectionOpen, decorEditMode, ecoPopoverOpen, feedModeFoodId, fullDetailFishId, gachaOpen, logoutConfirmOpen, marketplaceOpen, mobileMoreOpen, questsOpen, settingsOpen, socialOpen, zenMode]);
 
-  const selectedFish = useMemo(
-    () => aquarium?.fish.find((f) => f.fishId === selectedFishId) ?? null,
-    [aquarium, selectedFishId],
-  );
+  const selectedFish = useMemo(() => {
+    const pool = visitingTank ? visitingTank.aquarium.fish : aquarium?.fish ?? [];
+    return pool.find((f) => f.fishId === selectedFishId) ?? null;
+  }, [aquarium, selectedFishId, visitingTank]);
 
   const handleSelectFish = useCallback((fishId: string) => {
     setSelectedFishId(fishId);
@@ -876,6 +876,42 @@ export function AquariumHomeScreen({
     }
   }, [busyAction, handleWalletUpdated, pushToast, visitingTank]);
 
+  const handleCleanVisitedFriend = useCallback(async () => {
+    if (!visitingTank || busyAction) return;
+    setBusyAction('visit-clean');
+    try {
+      const res = await api.cleanFriendTank(visitingTank.owner.userId);
+      handleWalletUpdated(res.wallet);
+      setVisitingTank((prev) =>
+        prev
+          ? {
+              ...prev,
+              aquarium: {
+                ...prev.aquarium,
+                environment: {
+                  ...prev.aquarium.environment,
+                  cleanliness: res.aquariumEnvironment.cleanliness,
+                  waterQuality: res.aquariumEnvironment.waterQuality,
+                  ecologyScore: res.aquariumEnvironment.ecologyScore,
+                },
+              },
+            }
+          : null,
+      );
+      soundEngine.playBubbleShimmer();
+      aquariumBus.emit('TRIGGER_WATER_CLEANED', { waterQuality: res.aquariumEnvironment.waterQuality });
+      pushToast(
+        'ok',
+        `✨ Đã dọn sạch hồ giúp ${visitingTank.owner.displayName}!`,
+        `Hồ bạn: Nước ${res.aquariumEnvironment.waterQuality}% • Sạch ${res.aquariumEnvironment.cleanliness}% | Bạn nhận +${res.rewardGold} Vàng & +${res.rewardEcology} Sinh Thái.`,
+      );
+    } catch (err: unknown) {
+      pushToast('warn', 'Chưa thể dọn hồ giúp bạn', err instanceof ApiClientError ? err.message : undefined);
+    } finally {
+      setBusyAction(null);
+    }
+  }, [busyAction, handleWalletUpdated, pushToast, visitingTank]);
+
   const handleConfirmLogout = async () => {
     setBusyAction('logout');
     try {
@@ -900,61 +936,124 @@ export function AquariumHomeScreen({
       {/* LAYER 0: Full-bleed Phaser 3 2.5D Aquarium Canvas */}
       <PhaserAquariumCanvas
         aquarium={displayedAquarium}
-        selectedFishId={visitingTank ? null : selectedFishId}
+        selectedFishId={selectedFishId}
         feedModeFoodId={visitingTank ? null : feedModeFoodId}
         prefs={prefs}
-        onSelectFish={visitingTank ? () => undefined : handleSelectFish}
+        onSelectFish={handleSelectFish}
         onWaterClickedForFeed={(foodId, normX) => {
           if (!visitingTank) void handleFeed(foodId, normX);
         }}
       />
 
-      {/* PHASE 4: LIVE 2.5D FRIEND TANK VISITOR BANNER */}
+      {/* PHASE 4/7: LIVE 2.5D FRIEND TANK VISITOR BANNER + FISH INSPECTOR CHIPS */}
       {visitingTank && !activeTankBattle && (
-        <div className="friend-visit-banner hud-glass-elevated" data-testid="friend-visit-25d-banner">
-          <div>
-            <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 700, color: '#9df0e3' }}>
-              🌊 Đang thăm bể 2.5D: {visitingTank.aquarium.name} — {visitingTank.owner.displayName}
+        <div
+          className={`friend-visit-banner hud-glass-elevated ${activeDrawer === 'fish' && selectedFish ? 'with-inspector-open' : ''}`}
+          style={{ flexDirection: 'column', alignItems: 'stretch', gap: 8 }}
+          data-testid="friend-visit-25d-banner"
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            <div>
+              <div style={{ fontFamily: 'var(--font-display)', fontSize: 16, fontWeight: 700, color: '#9df0e3' }}>
+                🌊 Đang thăm bể 2.5D: {visitingTank.aquarium.name} — {visitingTank.owner.displayName}
+              </div>
+              <div style={{ fontSize: 11.5, color: 'var(--text-on-dark-secondary)' }}>
+                @{visitingTank.owner.username} • {visitingTank.aquarium.fish.length} cá • Nước{' '}
+                <strong>{visitingTank.aquarium.environment.waterQuality}%</strong> • Sạch{' '}
+                <strong>{visitingTank.aquarium.environment.cleanliness}%</strong> • Sinh thái{' '}
+                <strong>{visitingTank.aquarium.environment.ecologyScore}</strong>
+              </div>
             </div>
-            <div style={{ fontSize: 11.5, color: 'var(--text-on-dark-secondary)' }}>
-              @{visitingTank.owner.username} • {visitingTank.aquarium.fish.length} cá • Nước{' '}
-              {visitingTank.aquarium.environment.waterQuality}% • Sinh thái {visitingTank.aquarium.environment.ecologyScore}
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={busyAction !== null}
+                onClick={() => void handleCleanVisitedFriend()}
+                data-testid="visit-25d-clean-btn"
+              >
+                <Droplets size={14} />
+                <span>{busyAction === 'visit-clean' ? 'Đang dọn...' : 'Dọn hồ giúp bạn (+35 Vàng)'}</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost-dark btn-sm"
+                disabled={busyAction !== null}
+                onClick={() => void handleGiftVisitedFriend()}
+                data-testid="visit-25d-gift-btn"
+              >
+                <Gift size={14} />
+                <span>Tặng thức ăn</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-coral btn-sm"
+                onClick={() => {
+                  const oppId = visitingTank.owner.userId;
+                  setVisitingTank(null);
+                  setSelectedFishId(null);
+                  setActiveDrawer('none');
+                  setChallengeOpponentId(oppId);
+                  setBattleOpen(true);
+                }}
+              >
+                <Swords size={14} />
+                <span>Thách đấu</span>
+              </button>
+              <button
+                type="button"
+                className="btn btn-ghost-dark btn-sm"
+                onClick={() => {
+                  setVisitingTank(null);
+                  setSelectedFishId(null);
+                  setActiveDrawer('none');
+                }}
+                data-testid="visit-25d-exit-btn"
+              >
+                <ArrowLeft size={14} />
+                <span>Về hồ của tôi</span>
+              </button>
             </div>
           </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <button
-              type="button"
-              className="btn btn-primary btn-sm"
-              disabled={busyAction !== null}
-              onClick={() => void handleGiftVisitedFriend()}
-              data-testid="visit-25d-gift-btn"
-            >
-              <Gift size={14} />
-              <span>Tặng thức ăn</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-coral btn-sm"
-              onClick={() => {
-                const oppId = visitingTank.owner.userId;
-                setVisitingTank(null);
-                setChallengeOpponentId(oppId);
-                setBattleOpen(true);
+
+          {visitingTank.aquarium.fish.length > 0 && (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                flexWrap: 'wrap',
+                paddingTop: 6,
+                borderTop: '1px solid rgba(115, 206, 192, 0.2)',
               }}
+              data-testid="visit-25d-fish-strip"
             >
-              <Swords size={14} />
-              <span>Thách đấu</span>
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost-dark btn-sm"
-              onClick={() => setVisitingTank(null)}
-              data-testid="visit-25d-exit-btn"
-            >
-              <ArrowLeft size={14} />
-              <span>Về hồ của tôi</span>
-            </button>
-          </div>
+              <span style={{ fontSize: 11, color: '#9ee7d8', fontWeight: 600 }}>
+                Bấm xem cá của bạn:
+              </span>
+              {visitingTank.aquarium.fish.map((fish) => {
+                const sp = getSpeciesById(fish.speciesId);
+                const variant =
+                  sp.variants.find((v) => v.code === fish.genetics.variantCode) ?? sp.variants[0];
+                const isSelected = selectedFishId === fish.fishId;
+                return (
+                  <button
+                    key={fish.fishId}
+                    type="button"
+                    className={`fish-chip-btn hud-glass ${isSelected ? 'selected' : ''}`}
+                    style={{ minHeight: 28, fontSize: 11.5, padding: '2px 9px' }}
+                    onClick={() => handleSelectFish(fish.fishId)}
+                    data-testid={`visit-fish-chip-${fish.fishId}`}
+                  >
+                    <span className="fish-dot" style={{ background: variant.primaryHex }} />
+                    <span>
+                      {fish.nickname} ({fish.rarity}·Lv.{fish.level})
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
@@ -1852,23 +1951,31 @@ export function AquariumHomeScreen({
       )}
 
       {/* LAYER 4: Contextual Drawers & Modals */}
-      {!zenMode && !activeTankBattle && activeDrawer === 'fish' && selectedFish && aquarium && (
+      {!zenMode && !activeTankBattle && activeDrawer === 'fish' && selectedFish && displayedAquarium && (
         <QuickFishDrawer
           fish={selectedFish}
-          allFish={aquarium.fish}
-          relationships={aquarium.relationships}
+          allFish={displayedAquarium.fish}
+          relationships={displayedAquarium.relationships}
           interacting={busyAction === `pet:${selectedFish.fishId}`}
           inTank
+          readOnlyVisitor={Boolean(visitingTank)}
+          ownerDisplayName={visitingTank?.owner.displayName}
           onClose={() => {
             setActiveDrawer('none');
             setSelectedFishId(null);
           }}
-          onPet={(fishId) => void handlePetFish(fishId)}
-          onQuickFeed={() => {
-            setCareTab('food');
-            setActiveDrawer('care');
+          onPet={visitingTank ? undefined : (fishId) => void handlePetFish(fishId)}
+          onQuickFeed={
+            visitingTank
+              ? undefined
+              : () => {
+                  setCareTab('food');
+                  setActiveDrawer('care');
+                }
+          }
+          onOpenFullDetail={(fishId) => {
+            if (!visitingTank) setFullDetailFishId(fishId);
           }}
-          onOpenFullDetail={(fishId) => setFullDetailFishId(fishId)}
           onOpenPersonalityCodex={openPersonalityCodex}
         />
       )}
@@ -2020,6 +2127,11 @@ export function AquariumHomeScreen({
           onClose={() => {
             setBattleOpen(false);
             setChallengeOpponentId(null);
+          }}
+          onOpenCollection={() => {
+            setBattleOpen(false);
+            setChallengeOpponentId(null);
+            setCollectionOpen(true);
           }}
           onLaunchTankBattle={(match) => {
             closeAllOverlays();

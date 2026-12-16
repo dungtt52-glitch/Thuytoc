@@ -97,7 +97,7 @@ export class BattleService {
     return this.lockService.withLock(`lock:battle:${userId}`, 8000, async () => {
       const myFishRecords = await this.prisma.fishInstance.findMany({
         where: { fishId: { in: uniqueIds }, ownerId: userId, deletedAt: null },
-        include: { species: true, stats: true, genetics: true, personality: true },
+        include: { species: true, stats: true, genetics: true, personality: true, aquariumPlacement: true },
       });
 
       if (myFishRecords.length !== uniqueIds.length) {
@@ -112,6 +112,12 @@ export class BattleService {
           throw new BadRequestException({
             code: 'FISH_LOCKED',
             message: `${f.nickname} đang bị khóa (${f.lockState}), không thể tham chiến.`,
+          });
+        }
+        if (!f.aquariumPlacement) {
+          throw new BadRequestException({
+            code: 'FISH_NOT_IN_AQUARIUM',
+            message: `${f.nickname} đang nằm trong Kho cá. Chỉ cá đang nuôi trong Hồ mới được xuất trận!`,
           });
         }
       }

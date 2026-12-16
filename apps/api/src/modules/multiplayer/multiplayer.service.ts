@@ -238,6 +238,7 @@ export class MultiplayerService {
         capacityLiters: aq.capacityLiters,
         temperatureC: aq.environment.temperatureC,
         waterQuality: Math.round(aq.environment.waterQuality),
+        cleanliness: Math.round(aq.environment.cleanliness),
         ecologyScore: Math.round(aq.environment.ecologyScore),
         fish: fishDtos,
       },
@@ -317,6 +318,129 @@ export class MultiplayerService {
       type: 'FRIEND_GIFT',
       title: 'Bạn bè vừa thả thức ăn cho hồ!',
       message: 'Đàn cá trong hồ của bạn vừa được bạn bè ghé thăm tặng thức ăn (+12 Độ no, +8 Tâm trạng).',
+    });
+
+    return result;
+  }
+
+  /**
+   * Dọn dẹp hồ giúp bạn bè khi ghé thăm:
+   * - Làm sạch đáy hồ (+18% Độ sạch), lọc trong nước (+10% Chất lượng nước), +3 Điểm Sinh Thái cho hồ bạn
+   * - Thưởng người dọn +35 Vàng, +12 Điểm Sinh Thái, +6 Danh vọng (cooldown 2 giờ / mỗi bạn bè)
+   */
+  async cleanFriendTank(helperId: string, targetUserId: string) {
+    if (helperId === targetUserId) {
+      throw new BadRequestException({
+        code: 'SELF_CLEAN_VISIT',
+        message: 'Hãy dùng Ống hút hoặc Lau rêu trực tiếp trong hồ của bạn.',
+      });
+    }
+
+    const cooldownSince = new Date(Date.now() - 2 * 60 * 60 * 1000);
+    const recentClean = await this.prisma.currencyTransaction.findFirst({
+      where: {
+        userId: helperId,
+        reasonCode: 'FRIEND_HELP_CLEAN',
+        refId: targetUserId,
+        createdAt: { gte: cooldownSince },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+    if (recentClean) {
+      const remainMins = Math.max(
+        1,
+        Math.ceil((recentClean.createdAt.getTime() + 2 * 60 * 60 * 1000 - Date.now()) / 60000),
+      );
+      throw new BadRequestException({
+        code: 'FRIEND_CLEAN_COOLDOWN',
+        message: `Bạn vừa dọn hồ giúp nghệ nhân này rồi. Quay lại sau ${remainMins} phút nữa nhé!`,
+      });
+    }
+
+    const aquariums = await this.prisma.aquarium.findMany({
+      where: { ownerId: targetUserId, deletedAt: null, isPublic: true },
+      orderBy: { createdAt: 'asc' },
+      include: { environment: true, fishPlacements: { select: { fishId: true } } },
+      take: 5,
+    });
+    const aq = aquariums.find((a) => a.fishPlacements.length > 0) ?? aquariums[0];
+    if (!aq || !aq.environment) {
+      throw new NotFoundException({
+        code: 'AQUARIUM_NOT_FOUND',
+        message: 'Không tìm thấy hồ công khai của nghệ nhân này.',
+      });
+    }
+
+    const helperUser = await this.prisma.user.findUnique({
+      where: { id: helperId },
+      include: { profile: true },
+    });
+    const helperName = helperUser?.profile?.displayName || helperUser?.username || 'Một nghệ nhân';
+
+    const rewardGold = 35;
+    const rewardEcology = 12;
+    const rewardPrestige = 6;
+
+    const result = await this.prisma.$transaction(async (tx) => {
+      const nextCleanliness = Math.min(100, Math.round(aq.environment!.cleanliness + 18));
+      const nextWaterQuality = Math.min(100, Math.round(aq.environment!.waterQuality + 10));
+      const nextEcologyScore = Math.min(100, Math.round(aq.environment!.ecologyScore + 3));
+
+      await tx.aquariumEnvironment.update({
+        where: { aquariumId: aq.id },
+        data: {
+          cleanliness: nextCleanliness,
+          waterQuality: nextWaterQuality,
+          ecologyScore: nextEcologyScore,
+        },
+      });
+
+      const wallet = await tx.playerWallet.update({
+        where: { userId: helperId },
+        data: {
+          gold: { increment: BigInt(rewardGold) },
+          ecologyPoints: { increment: rewardEcology },
+          prestigePoints: { increment: rewardPrestige },
+          version: { increment: 1 },
+        },
+      });
+
+      await tx.currencyTransaction.create({
+        data: {
+          userId: helperId,
+          currencyType: 'GOLD',
+          amountDelta: BigInt(rewardGold),
+          balanceAfter: wallet.gold,
+          reasonCode: 'FRIEND_HELP_CLEAN',
+          refId: targetUserId,
+          idempotencyKey: `friend_clean:${helperId.slice(0, 8)}:${targetUserId.slice(0, 8)}:${Date.now()}`,
+        },
+      });
+
+      return {
+        cleaned: true,
+        rewardGold,
+        rewardEcology,
+        rewardPrestige,
+        aquariumEnvironment: {
+          cleanliness: nextCleanliness,
+          waterQuality: nextWaterQuality,
+          ecologyScore: nextEcologyScore,
+        },
+        wallet: {
+          gold: Number(wallet.gold),
+          jade: Number(wallet.jade),
+          gachaTickets: wallet.gachaTickets,
+          prestigePoints: wallet.prestigePoints,
+          ecologyPoints: wallet.ecologyPoints,
+        },
+      };
+    });
+
+    this.realtime.pushToUser(targetUserId, {
+      type: 'FRIEND_CLEANED_TANK',
+      title: `${helperName} vừa dọn sạch hồ cá giúp bạn!`,
+      message: `Hồ ${aq.name} vừa được bạn bè vệ sinh (+18% Độ sạch, +10% Chất lượng nước).`,
     });
 
     return result;

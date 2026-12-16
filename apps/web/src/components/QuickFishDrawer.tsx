@@ -38,6 +38,8 @@ interface QuickFishDrawerProps {
   canPlaceInTank?: boolean;
   busyTankToggle?: boolean;
   elevatedOverModal?: boolean;
+  readOnlyVisitor?: boolean;
+  ownerDisplayName?: string;
   onClose: () => void;
   onPet?: (fishId: string) => void;
   onQuickFeed?: () => void;
@@ -56,6 +58,8 @@ export function QuickFishDrawer({
   canPlaceInTank = true,
   busyTankToggle = false,
   elevatedOverModal = false,
+  readOnlyVisitor = false,
+  ownerDisplayName,
   onClose,
   onPet,
   onQuickFeed,
@@ -130,6 +134,7 @@ export function QuickFishDrawer({
           <p className="drawer-subtitle">
             {species.vnName} ({fish.gender === 'MALE' ? '♂ Đực' : '♀ Cái'}) • {STAGE_LABEL[fish.lifeStage]} • F
             {fish.generation}
+            {readOnlyVisitor && ownerDisplayName ? ` • Hồ của ${ownerDisplayName}` : ''}
           </p>
           {fish.isHuyenQuang && (
             <div style={{ fontSize: 11, color: '#f9df97', marginTop: 4 }}>
@@ -152,8 +157,14 @@ export function QuickFishDrawer({
         {/* 1. BIG HERO FISH PREVIEW */}
         <button
           type="button"
-          onClick={() => onOpenFullDetail(fish.fishId)}
-          title="Nhấn để phóng to hồ sơ đầy đủ, huấn luyện & trang bị Thủy Bảo"
+          onClick={() => {
+            if (!readOnlyVisitor) onOpenFullDetail(fish.fishId);
+          }}
+          title={
+            readOnlyVisitor
+              ? `Đang ngắm cá của ${ownerDisplayName ?? 'bạn bè'}`
+              : 'Nhấn để phóng to hồ sơ đầy đủ, huấn luyện & trang bị Thủy Bảo'
+          }
           style={{
             width: '100%',
             padding: '10px 8px 6px',
@@ -165,7 +176,7 @@ export function QuickFishDrawer({
             flexDirection: 'column',
             alignItems: 'center',
             gap: 4,
-            cursor: 'pointer',
+            cursor: readOnlyVisitor ? 'default' : 'pointer',
           }}
           data-testid="quick-fish-hero-preview"
         >
@@ -177,7 +188,9 @@ export function QuickFishDrawer({
             height={152}
           />
           <span style={{ fontSize: 11, color: '#9ee7d8', fontWeight: 600 }}>
-            {species.combatRole} • Nhấn vào cá để xem hồ sơ lớn & gắn Thủy Bảo
+            {readOnlyVisitor
+              ? `${species.combatRole} • Chế độ tham quan hồ của ${ownerDisplayName ?? 'bạn bè'}`
+              : `${species.combatRole} • Nhấn vào cá để xem hồ sơ lớn & gắn Thủy Bảo`}
           </span>
         </button>
 
@@ -496,67 +509,81 @@ export function QuickFishDrawer({
       </div>
 
       <div className="drawer-footer" style={{ flexWrap: 'wrap' }}>
-        {inTank && onPet && (
-          <button
-            type="button"
-            className="btn btn-coral btn-sm"
-            style={{ flex: 1 }}
-            disabled={interacting}
-            onClick={() => onPet(fish.fishId)}
-            data-testid="pet-fish-btn"
-          >
-            <Heart size={15} />
-            <span>{interacting ? 'Đang vuốt ve...' : 'Tương tác'}</span>
-          </button>
-        )}
-        {inTank && onQuickFeed && (
+        {readOnlyVisitor ? (
           <button
             type="button"
             className="btn btn-primary btn-sm"
-            style={{ flex: 1 }}
-            onClick={onQuickFeed}
+            style={{ width: '100%' }}
+            onClick={onClose}
+            data-testid="close-visitor-fish-drawer-btn"
           >
-            <Utensils size={15} />
-            <span>Cho ăn</span>
+            <span>Đóng xem cá của {ownerDisplayName ?? 'bạn bè'}</span>
           </button>
+        ) : (
+          <>
+            {inTank && onPet && (
+              <button
+                type="button"
+                className="btn btn-coral btn-sm"
+                style={{ flex: 1 }}
+                disabled={interacting}
+                onClick={() => onPet(fish.fishId)}
+                data-testid="pet-fish-btn"
+              >
+                <Heart size={15} />
+                <span>{interacting ? 'Đang vuốt ve...' : 'Tương tác'}</span>
+              </button>
+            )}
+            {inTank && onQuickFeed && (
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                style={{ flex: 1 }}
+                onClick={onQuickFeed}
+              >
+                <Utensils size={15} />
+                <span>Cho ăn</span>
+              </button>
+            )}
+            {onToggleTank && (
+              <button
+                type="button"
+                className={`btn btn-sm ${inTank ? 'btn-ghost-dark' : 'btn-primary'}`}
+                style={{ flex: 1 }}
+                disabled={busyTankToggle || (!inTank && !canPlaceInTank)}
+                onClick={() => onToggleTank(fish)}
+                data-testid="quick-drawer-toggle-tank-btn"
+              >
+                {inTank ? <ArrowDownToLine size={14} /> : <ArrowUpFromLine size={14} />}
+                <span>{inTank ? 'Cất kho' : 'Thả vào hồ'}</span>
+              </button>
+            )}
+            {!inTank && onRequestRelease && (
+              <button
+                type="button"
+                className="btn btn-ghost-dark btn-sm"
+                style={{ color: '#f3b2a5', borderColor: 'rgba(224, 118, 95, 0.45)' }}
+                disabled={busyTankToggle}
+                onClick={() => onRequestRelease(fish)}
+                title="Phóng sinh cá về sông quê nhận Vàng, Điểm Sinh Thái & Mảnh cá"
+                data-testid="quick-release-fish-btn"
+              >
+                <Waves size={14} />
+                <span>Phóng sinh</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="btn btn-ghost-dark btn-sm"
+              style={{ width: '100%' }}
+              onClick={() => onOpenFullDetail(fish.fishId)}
+              data-testid="open-full-fish-detail-btn"
+            >
+              <BookOpen size={15} />
+              <span>Mở Hồ Sơ Lớn, Huấn Luyện & Thủy Bảo</span>
+            </button>
+          </>
         )}
-        {onToggleTank && (
-          <button
-            type="button"
-            className={`btn btn-sm ${inTank ? 'btn-ghost-dark' : 'btn-primary'}`}
-            style={{ flex: 1 }}
-            disabled={busyTankToggle || (!inTank && !canPlaceInTank)}
-            onClick={() => onToggleTank(fish)}
-            data-testid="quick-drawer-toggle-tank-btn"
-          >
-            {inTank ? <ArrowDownToLine size={14} /> : <ArrowUpFromLine size={14} />}
-            <span>{inTank ? 'Cất kho' : 'Thả vào hồ'}</span>
-          </button>
-        )}
-        {!inTank && onRequestRelease && (
-          <button
-            type="button"
-            className="btn btn-ghost-dark btn-sm"
-            style={{ color: '#f3b2a5', borderColor: 'rgba(224, 118, 95, 0.45)' }}
-            disabled={busyTankToggle}
-            onClick={() => onRequestRelease(fish)}
-            title="Phóng sinh cá về sông quê nhận Vàng, Điểm Sinh Thái & Mảnh cá"
-            data-testid="quick-release-fish-btn"
-          >
-            <Waves size={14} />
-            <span>Phóng sinh</span>
-          </button>
-        )}
-        <button
-          type="button"
-          className="btn btn-ghost-dark btn-sm"
-          style={{ width: '100%' }}
-          onClick={() => onOpenFullDetail(fish.fishId)}
-          data-testid="open-full-fish-detail-btn"
-        >
-          <BookOpen size={15} />
-          <span>Mở Hồ Sơ Lớn, Huấn Luyện & Thủy Bảo</span>
-        </button>
       </div>
     </aside>
   );

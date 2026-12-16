@@ -625,6 +625,21 @@ export const api = {
     return rawFetch(`/social/visit/${targetUserId}/gift-food`, { method: 'POST' });
   },
 
+  cleanFriendTank(targetUserId: string): Promise<{
+    cleaned: boolean;
+    rewardGold: number;
+    rewardEcology: number;
+    rewardPrestige: number;
+    aquariumEnvironment: {
+      cleanliness: number;
+      waterQuality: number;
+      ecologyScore: number;
+    };
+    wallet: WalletDto;
+  }> {
+    return rawFetch(`/social/visit/${targetUserId}/clean-tank`, { method: 'POST' });
+  },
+
   getLeaderboard(category: 'elo' | 'ecology' | 'collection' | 'exhibition'): Promise<LeaderboardEntryDto[]> {
     return rawFetch<LeaderboardEntryDto[]>(`/social/leaderboard?category=${category}`);
   },
