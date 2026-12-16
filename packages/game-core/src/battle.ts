@@ -1,12 +1,19 @@
 import {
   BattleCombatantSnapshot,
   BattleEventDto,
+  BattleFormat,
   BattleMode,
+  FormationBuffSpec,
   PersonalityId,
   Rarity,
   TeamSynergyDto,
 } from '@thuytoc/shared-types';
-import { getSpeciesById, PERSONALITY_MAP } from '@thuytoc/game-data';
+import {
+  getDefaultFormationCode,
+  getFormationConfig,
+  getSpeciesById,
+  PERSONALITY_MAP,
+} from '@thuytoc/game-data';
 import { CAMPAIGN_STAGES, CampaignEnemyBlueprint, evaluateTeamSynergies } from './campaign';
 import { SeededPrng } from './prng';
 
@@ -130,18 +137,59 @@ export const PVE_STAGE_MAP: Record<string, PveStageConfig> = Object.fromEntries(
   [...PVE_STAGES, ...CAMPAIGN_STAGES].map((s) => [s.code, s]),
 );
 
-export function buildEnemySnapshotsFromStage(stage: PveStageConfig): BattleCombatantSnapshot[] {
-  return stage.enemies.map((e, idx) => {
+export function buildEnemySnapshotsFromStage(
+  stage: PveStageConfig,
+  format: BattleFormat = '3v3',
+  formationCode?: string,
+): BattleCombatantSnapshot[] {
+  const formCfg = getFormationConfig(format, formationCode ?? getDefaultFormationCode(format));
+  let chosenEnemies = [...stage.enemies];
+
+  if (format === '1v1') {
+    // Pick the Boss Leader (Stage 5 / 10) or highest-statMult champion for 1v1 duel!
+    const champion =
+      chosenEnemies.find((e) => e.isBossLeader) ??
+      [...chosenEnemies].sort((a, b) => b.statMult - a.statMult)[0];
+    chosenEnemies = [champion];
+  } else if (format === '5v5' && chosenEnemies.length < 5) {
+    // Expand 3-enemy PvE stage cleanly to 5v5 by adding 2 regional flank guards (1 tank + 1 support/striker)
+    const avgMult =
+      chosenEnemies.reduce((sum, e) => sum + e.statMult, 0) / Math.max(1, chosenEnemies.length);
+    const guard1: CampaignEnemyBlueprint = {
+      speciesId: stage.chapter && stage.chapter >= 4 ? 'vn_tai_tuong' : 'vn_ro_dong',
+      nickname: 'Hộ Vệ Tiên Phong',
+      variantCode: stage.chapter && stage.chapter >= 4 ? 'tai_tuong_chau_phi' : 'ro_dong_reu',
+      rarity: avgMult >= 1.35 ? Rarity.SSR : avgMult >= 1.05 ? Rarity.SR : Rarity.R,
+      personalityId: PersonalityId.RESILIENT,
+      statMult: Number((avgMult * 0.92).toFixed(3)),
+    };
+    const guard2: CampaignEnemyBlueprint = {
+      speciesId: stage.chapter && stage.chapter >= 3 ? 'vn_ca_dieu_hong' : 'vn_ca_sac',
+      nickname: 'Hỗ Trợ Hậu Tuyến',
+      variantCode: stage.chapter && stage.chapter >= 3 ? 'dieu_hong_sen_dao' : 'ca_sac_lam_ngoc',
+      rarity: avgMult >= 1.35 ? Rarity.SSR : avgMult >= 1.05 ? Rarity.SR : Rarity.R,
+      personalityId: PersonalityId.FRIENDLY,
+      statMult: Number((avgMult * 0.90).toFixed(3)),
+    };
+    // Keep Boss Leader in center/slot 1 or slot 0 so it towers majestically!
+    chosenEnemies = [guard1, chosenEnemies[0], chosenEnemies[1], chosenEnemies[2], guard2].filter(Boolean);
+  }
+
+  return chosenEnemies.map((e, idx) => {
     const sp = getSpeciesById(e.speciesId);
     const pCfg = PERSONALITY_MAP[e.personalityId];
     const bossHpBoost =
       e.bossTier === 'CHAPTER_BOSS' ? 1.85 : e.bossTier === 'MINI_BOSS' ? 1.45 : 1.0;
     const bossDefBoost =
       e.bossTier === 'CHAPTER_BOSS' ? 1.18 : e.bossTier === 'MINI_BOSS' ? 1.1 : 1.0;
+    const slotLayout = formCfg.slots[idx];
     return {
       unitId: `B_${idx}`,
       side: 'B',
       slot: idx,
+      lane: slotLayout?.lane ?? (idx === 0 ? 'FRONT' : idx === chosenEnemies.length - 1 ? 'BACK' : 'MID'),
+      slotX: slotLayout?.xPct,
+      slotY: slotLayout?.yPct,
       fishId: null,
       speciesId: sp.speciesId,
       speciesVnName: sp.vnName,
@@ -182,6 +230,7 @@ interface LiveUnit extends BattleCombatantSnapshot {
 function applyPersonalityStatModifiers(
   unit: BattleCombatantSnapshot,
   synergies: TeamSynergyDto[] = [],
+  formationBuffs?: FormationBuffSpec | null,
 ): LiveUnit {
   let maxHp = unit.maxHp;
   let atk = unit.atk;
@@ -231,6 +280,38 @@ function applyPersonalityStatModifiers(
     if (syn.critAdd) crit = Math.min(75, crit + syn.critAdd);
     if (syn.resAdd) res = Math.min(75, res + syn.resAdd);
     if (syn.startEnergy) startEnergy = Math.min(95, startEnergy + syn.startEnergy);
+  }
+
+  // Apply Tactical Formation Buffs symmetrically to both Attack & Defense sides
+  if (formationBuffs) {
+    const lane = unit.lane ?? (unit.slot === 0 ? 'FRONT' : 'MID');
+    const hpPct =
+      (formationBuffs.allHpPct ?? 0) +
+      (lane === 'FRONT' ? (formationBuffs.frontHpPct ?? 0) : 0) +
+      (lane === 'MID' ? (formationBuffs.midHpPct ?? 0) : 0);
+    const atkPct =
+      (formationBuffs.allAtkPct ?? 0) +
+      (lane === 'MID' ? (formationBuffs.midAtkPct ?? 0) : 0) +
+      (lane === 'BACK' ? (formationBuffs.backAtkPct ?? 0) : 0);
+    const defPct =
+      (formationBuffs.allDefPct ?? 0) +
+      (lane === 'FRONT' ? (formationBuffs.frontDefPct ?? 0) : 0);
+    const spdPct = formationBuffs.allSpdPct ?? 0;
+    const critAdd =
+      (formationBuffs.allCritAdd ?? 0) +
+      (lane === 'BACK' ? (formationBuffs.backCritAdd ?? 0) : 0);
+    const resAdd = formationBuffs.allResAdd ?? 0;
+    const energyAdd =
+      (lane === 'FRONT' ? (formationBuffs.frontStartEnergy ?? 0) : 0) +
+      (lane === 'MID' ? (formationBuffs.midStartEnergy ?? 0) : 0);
+
+    if (hpPct) maxHp = Math.round(maxHp * (1 + hpPct / 100));
+    if (atkPct) atk = Math.round(atk * (1 + atkPct / 100));
+    if (defPct) def = Math.round(def * (1 + defPct / 100));
+    if (spdPct) spd = Math.round(spd * (1 + spdPct / 100));
+    if (critAdd) crit = Math.min(75, crit + critAdd);
+    if (resAdd) res = Math.min(75, res + resAdd);
+    if (energyAdd) startEnergy = Math.min(95, startEnergy + energyAdd);
   }
 
   // Opening shield from Relic Enhancement (+6 Hộ Thân Gốm Ngọc)
@@ -286,23 +367,40 @@ export interface AutoBattleSimulationOutput {
   teamA: BattleCombatantSnapshot[];
   teamB: BattleCombatantSnapshot[];
   activeSynergiesA: TeamSynergyDto[];
+  activeSynergiesB: TeamSynergyDto[];
   events: BattleEventDto[];
 }
 
 /**
- * Deterministic 3v3 Auto Battle Engine (target duration 60–120s, server-authoritative).
+ * Deterministic 1v1 / 3v3 / 5v5 Auto Battle Engine (target duration 60–120s, server-authoritative).
  */
 export function simulateAutoBattle(input: {
   teamA: BattleCombatantSnapshot[];
   teamB: BattleCombatantSnapshot[];
   seed: number;
+  format?: BattleFormat;
+  formationCodeA?: string;
+  formationCodeB?: string;
 }): AutoBattleSimulationOutput {
   const rng = new SeededPrng(input.seed);
+  const effectiveFormat: BattleFormat =
+    input.format ??
+    (Math.max(input.teamA.length, input.teamB.length) >= 4
+      ? '5v5'
+      : Math.max(input.teamA.length, input.teamB.length) === 1
+        ? '1v1'
+        : '3v3');
+  const formBuffA = input.formationCodeA
+    ? getFormationConfig(effectiveFormat, input.formationCodeA).buffs
+    : null;
+  const formBuffB = input.formationCodeB
+    ? getFormationConfig(effectiveFormat, input.formationCodeB).buffs
+    : null;
 
   const activeSynergiesA = evaluateTeamSynergies(input.teamA);
   const activeSynergiesB = evaluateTeamSynergies(input.teamB);
-  const unitsA = input.teamA.map((u) => applyPersonalityStatModifiers(u, activeSynergiesA));
-  const unitsB = input.teamB.map((u) => applyPersonalityStatModifiers(u, activeSynergiesB));
+  const unitsA = input.teamA.map((u) => applyPersonalityStatModifiers(u, activeSynergiesA, formBuffA));
+  const unitsB = input.teamB.map((u) => applyPersonalityStatModifiers(u, activeSynergiesB, formBuffB));
   const allUnits = [...unitsA, ...unitsB];
   const events: BattleEventDto[] = [];
 
@@ -444,10 +542,14 @@ export function simulateAutoBattle(input: {
       u.actionGauge += u.spd;
     }
 
-    // Units with gauge >= 100 act in descending gauge order
-    const readyUnits = [...aliveA, ...aliveB]
-      .filter((u) => u.hp > 0 && u.actionGauge >= 100)
-      .sort((a, b) => b.actionGauge - a.actionGauge);
+    // Units with gauge >= 100 act in descending gauge order; seeded 50/50 tie-breaker removes Side A first-strike bias!
+    const readyList = [...aliveA, ...aliveB].filter((u) => u.hp > 0 && u.actionGauge >= 100);
+    const tieRoll = new Map<string, number>();
+    for (const u of readyList) tieRoll.set(u.unitId, rng.next());
+    const readyUnits = readyList.sort((a, b) => {
+      if (b.actionGauge !== a.actionGauge) return b.actionGauge - a.actionGauge;
+      return (tieRoll.get(b.unitId) ?? 0) - (tieRoll.get(a.unitId) ?? 0);
+    });
 
     for (const actor of readyUnits) {
       if (actor.hp <= 0) continue;
@@ -742,7 +844,8 @@ export function simulateAutoBattle(input: {
   let winnerSide: 'A' | 'B' = 'A';
   if (aliveCountA === 0 && aliveCountB > 0) winnerSide = 'B';
   else if (aliveCountB === 0 && aliveCountA > 0) winnerSide = 'A';
-  else winnerSide = totalHpPctA >= totalHpPctB ? 'A' : 'B';
+  else if (Math.abs(totalHpPctA - totalHpPctB) < 0.0001) winnerSide = rng.next() < 0.5 ? 'A' : 'B';
+  else winnerSide = totalHpPctA > totalHpPctB ? 'A' : 'B';
 
   const durationSec = Math.min(120, Math.max(12, lastTick * 2));
   events.push({
@@ -767,6 +870,7 @@ export function simulateAutoBattle(input: {
     teamA: unitsA.map(({ hp: _h, energy: _e, shield: _s, stunTicks: _st, bleedTicks: _bl, defDownTicks: _dd, atkUpTicks: _au, dragonStacks: _ds, cheatDeathUsed: _cd, actionGauge: _ag, ...snap }) => snap),
     teamB: unitsB.map(({ hp: _h, energy: _e, shield: _s, stunTicks: _st, bleedTicks: _bl, defDownTicks: _dd, atkUpTicks: _au, dragonStacks: _ds, cheatDeathUsed: _cd, actionGauge: _ag, ...snap }) => snap),
     activeSynergiesA,
+    activeSynergiesB,
     events,
   };
 }

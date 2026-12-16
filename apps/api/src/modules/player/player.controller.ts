@@ -30,6 +30,14 @@ export class PlayerController {
     if (!record || !record.profile || !record.wallet) {
       throw new NotFoundException({ code: 'PLAYER_NOT_FOUND', message: 'Không tìm thấy hồ sơ nghệ nhân.' });
     }
+    const rawDef = record.profile.defenseSquadJson as
+      | string[]
+      | { defense?: { '3v3'?: { slots?: Array<string | null> } } }
+      | null;
+    const defenseSquadIds = Array.isArray(rawDef)
+      ? rawDef
+      : (rawDef?.defense?.['3v3']?.slots?.filter((x): x is string => Boolean(x)) ?? []);
+
     return {
       id: record.id,
       email: record.email,
@@ -42,7 +50,7 @@ export class PlayerController {
       xp: record.profile.xp,
       pvpElo: record.profile.pvpElo,
       prestigeScore: record.profile.prestigeScore,
-      defenseSquadIds: (record.profile.defenseSquadJson as string[]) || [],
+      defenseSquadIds,
       wallet: {
         gold: Number(record.wallet.gold),
         jade: Number(record.wallet.jade),

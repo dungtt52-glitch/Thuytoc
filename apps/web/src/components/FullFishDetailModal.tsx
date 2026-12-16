@@ -17,6 +17,7 @@ import {
 import type { PedigreeNodeDto, RelicItemConfig, WalletDto } from '@thuytoc/shared-types';
 import {
   awakeningCost,
+  computeFishCombatPower,
   getRelicEffectiveBonuses,
   getSpeciesById,
   MAX_AWAKENING_STARS,
@@ -310,6 +311,7 @@ export function FullFishDetailModal({
   const species = detail ? getSpeciesById(detail.speciesId) : null;
   const primaryCfg = detail ? PERSONALITY_MAP[detail.personality.primaryPersonalityId] : null;
   const effStats = detail ? computeEffectiveFishStats(detail) : null;
+  const fishCombatPower = detail ? computeFishCombatPower(detail) : 0;
   const skills = detail ? getDetailedFishSkills(detail) : null;
   const pGuide = detail ? getPersonalityGuideEntry(detail.personality.primaryPersonalityId) : null;
   const nextLevelXp = detail ? xpRequiredForNextLevel(detail.level) : 100;
@@ -371,6 +373,21 @@ export function FullFishDetailModal({
                   }}
                 >
                   Lv.{detail.level}
+                </span>
+                <span
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    padding: '2px 10px',
+                    borderRadius: 99,
+                    background: 'linear-gradient(135deg, #fff5d6, #f5d078)',
+                    border: '1px solid #c78b18',
+                    color: '#6b4200',
+                  }}
+                  title="Chiến Lực tổng hợp (gồm Chỉ số gốc, Cấp độ, Gắn kết, Thể trạng, Thức Tỉnh ★ & Thủy Bảo +10)"
+                  data-testid="detail-fish-cp-badge"
+                >
+                  ⚡ Chiến Lực: {fishCombatPower.toLocaleString('vi-VN')}
                 </span>
                 {(detail.awakeningStars ?? 0) > 0 && (
                   <span

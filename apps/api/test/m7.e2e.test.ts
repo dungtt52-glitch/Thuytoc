@@ -364,12 +364,18 @@ test('Phase 7.1 E2E: Balanced Daily Resource Limits across All 5 Battle Modes, A
   // Remove 2 of opponent's fish to storage? Actually opponent defense uses 1 fish if we battle once with 1 fish!
   const oppAq = await req<Array<{ id: string; fish: Array<{ fishId: string }> }>>('/aquariums', { token: oppToken });
   const oppSingleFish = oppAq.json.data![0].fish[0].fishId;
-  // Save 1-fish defense squad for opponent by fighting once with 1 fish
-  await req('/battles/start', {
-    method: 'POST',
+  // Explicitly save a 1-fish 3v3 defense squad for opponent via PUT /battles/formations
+  const saveOppDef = await req('/battles/formations', {
+    method: 'PUT',
     token: oppToken,
-    body: { mode: 'PVE', stageCode: 'C1-1', squadFishIds: [oppSingleFish] },
+    body: {
+      role: 'DEFENSE',
+      format: '3v3',
+      formationCode: 'KHIEN_TUONG',
+      slots: [oppSingleFish, null, null],
+    },
   });
+  assert.equal(saveOppDef.status, 200);
 
   const mainAq = await req<Array<{ id: string; fish: Array<{ fishId: string }> }>>('/aquariums', { token });
   const squadIds = mainAq.json.data![0].fish.slice(0, 3).map((f) => f.fishId);
@@ -479,4 +485,170 @@ test('Phase 7.1 E2E: Balanced Daily Resource Limits across All 5 Battle Modes, A
       assert.equal(exh.json.data!.rewards.ecologyPoints, 0);
     }
   }
+});
+
+test('Phase 7.2 E2E: Defense Squad Persistence, 1v1/3v3/5v5 Formats, 5 Tactical Formations, Fish CP & All 4 Defender Balance Fixes', async () => {
+  const suffix = `${Date.now().toString(36).slice(-5)}${Math.random().toString(36).slice(2, 5)}`;
+
+  const regA = await req<{ accessToken: string; user: { id: string } }>('/auth/register', {
+    method: 'POST',
+    body: { email: `f72a_${suffix}@thuytoc.vn`, username: `f72a_${suffix}`, password: 'Password123!' },
+  });
+  const regB = await req<{ accessToken: string; user: { id: string } }>('/auth/register', {
+    method: 'POST',
+    body: { email: `f72b_${suffix}@thuytoc.vn`, username: `f72b_${suffix}`, password: 'Password123!' },
+  });
+  assert.equal(regA.status, 201);
+  assert.equal(regB.status, 201);
+  const tokenA = regA.json.data!.accessToken;
+  const tokenB = regB.json.data!.accessToken;
+  const userBId = regB.json.data!.user.id;
+
+  const adminLogin = await req<{ accessToken: string }>('/auth/login', {
+    method: 'POST',
+    body: { identifier: 'admin_thuytoc', password: 'AdminThuyToc123!' },
+  });
+  for (const idf of [`f72a_${suffix}`, `f72b_${suffix}`]) {
+    await req('/admin/grant-currency', {
+      method: 'POST',
+      token: adminLogin.json.data!.accessToken,
+      body: { identifier: idf, gold: 6000, ecologyPoints: 400, gachaTickets: 5, reason: 'P72_E2E' },
+    });
+  }
+
+  const aqA = await req<Array<{ id: string; fish: Array<{ fishId: string }> }>>('/aquariums', { token: tokenA });
+  const aqB = await req<Array<{ id: string; fish: Array<{ fishId: string }> }>>('/aquariums', { token: tokenB });
+  const fishA = aqA.json.data![0].fish.map((f) => f.fishId);
+  const fishB = aqB.json.data![0].fish.map((f) => f.fishId);
+
+  // 1. Defender B equips a Relic, upgrades it to +2, and saves an explicit reversed slot order [f2, f0, f1] under KHIEN_TUONG!
+  await req(`/fish/${fishB[2]}/relic/buy-equip`, {
+    method: 'POST',
+    token: tokenB,
+    body: { relicCode: 'relic_sen_ngoc_an_hoa' },
+  });
+  await req('/relics/relic_sen_ngoc_an_hoa/upgrade', { method: 'POST', token: tokenB });
+  await req('/relics/relic_sen_ngoc_an_hoa/upgrade', { method: 'POST', token: tokenB });
+
+  const defOrderB = [fishB[2], fishB[0], fishB[1]];
+  const saveDefB = await req('/battles/formations', {
+    method: 'PUT',
+    token: tokenB,
+    body: { role: 'DEFENSE', format: '3v3', formationCode: 'KHIEN_TUONG', slots: defOrderB },
+  });
+  assert.equal(saveDefB.status, 200);
+
+  // Defender B plays an attack match with only 1 fish -> MUST NOT overwrite B's saved 3v3 DEFENSE formation!
+  await req('/battles/start', {
+    method: 'POST',
+    token: tokenB,
+    body: { mode: 'PVE', format: '1v1', formationCode: 'SOLO_CONG', stageCode: 'C1-1', squadFishIds: [fishB[0]] },
+  });
+
+  // 2. Challenger A attacks Defender B in 3v3 PvP -> verify Defender B keeps EXACT slot order, KHIEN_TUONG & Relic +2!
+  const pvpFair = await req<{
+    format: string;
+    formationCodeA: string;
+    formationCodeB: string;
+    teamA: Array<{ fishId: string; combatPower?: number }>;
+    teamB: Array<{ fishId: string; relicLevel?: number; combatPower?: number }>;
+    activeSynergiesB?: Array<{ code: string }>;
+  }>('/battles/start', {
+    method: 'POST',
+    token: tokenA,
+    body: {
+      mode: 'PVP',
+      format: '3v3',
+      formationCode: 'MUI_TEN',
+      opponentUserId: userBId,
+      squadFishIds: fishA.slice(0, 3),
+    },
+  });
+  assert.equal(pvpFair.status, 200);
+  assert.equal(pvpFair.json.data!.format, '3v3');
+  assert.equal(pvpFair.json.data!.formationCodeA, 'MUI_TEN');
+  assert.equal(pvpFair.json.data!.formationCodeB, 'KHIEN_TUONG');
+  assert.deepEqual(
+    pvpFair.json.data!.teamB.map((u) => u.fishId),
+    defOrderB,
+    'Defender MUST preserve exact saved #1/#2/#3 slot ordering!',
+  );
+  assert.equal(
+    pvpFair.json.data!.teamB[0].relicLevel,
+    2,
+    'Defender MUST receive full +2 Relic Enhancement level (Bug #1 fixed)!',
+  );
+  assert.ok((pvpFair.json.data!.teamB[0].combatPower ?? 0) > 500);
+  assert.ok(Array.isArray(pvpFair.json.data!.activeSynergiesB));
+
+  // 3. Verify 1v1 Battle Format (Solo Duel)
+  const duel1v1 = await req<{
+    format: string;
+    teamA: Array<{ fishId: string }>;
+    teamB: Array<{ speciesId: string }>;
+  }>('/battles/start', {
+    method: 'POST',
+    token: tokenA,
+    body: {
+      mode: 'PVE',
+      format: '1v1',
+      formationCode: 'SOLO_CONG',
+      stageCode: 'C1-5',
+      squadFishIds: [fishA[0]],
+    },
+  });
+  assert.equal(duel1v1.status, 200);
+  assert.equal(duel1v1.json.data!.format, '1v1');
+  assert.equal(duel1v1.json.data!.teamA.length, 1);
+  assert.equal(duel1v1.json.data!.teamB.length, 1);
+
+  // 4. Verify 5v5 Battle Format: Pull 2 fish & place in tank (total 5 in tank) -> save 5v5 formation -> fight 5v5!
+  for (let i = 0; i < 2; i++) {
+    const p = await req<{ items: Array<{ fish: { fishId: string } | null }> }>('/gacha/pull', {
+      method: 'POST',
+      token: tokenA,
+      body: { bannerCode: 'STD_VN_STOCK_V1', count: 1, currency: 'TICKET' },
+    });
+    assert.equal(p.status, 200);
+    const fid = p.json.data!.items[0].fish!.fishId;
+    const pl = await req(`/aquariums/${aqA.json.data![0].id}/fish/place`, {
+      method: 'POST',
+      token: tokenA,
+      body: { fishId: fid },
+    });
+    assert.equal(pl.status, 200);
+    fishA.push(fid);
+  }
+  assert.equal(fishA.length, 5);
+
+  const save5v5 = await req('/battles/formations', {
+    method: 'PUT',
+    token: tokenA,
+    body: { role: 'ATTACK', format: '5v5', formationCode: 'NGU_HANH', slots: fishA },
+  });
+  assert.equal(save5v5.status, 200);
+
+  const match5v5 = await req<{
+    format: string;
+    formationCodeA: string;
+    teamA: Array<{ fishId: string; slotX?: number; slotY?: number; combatPower?: number }>;
+    teamB: Array<{ speciesId: string; slotX?: number; slotY?: number }>;
+  }>('/battles/start', {
+    method: 'POST',
+    token: tokenA,
+    body: {
+      mode: 'PVE',
+      format: '5v5',
+      formationCode: 'NGU_HANH',
+      stageCode: 'C1-10',
+      squadFishIds: fishA,
+    },
+  });
+  assert.equal(match5v5.status, 200);
+  assert.equal(match5v5.json.data!.format, '5v5');
+  assert.equal(match5v5.json.data!.formationCodeA, 'NGU_HANH');
+  assert.equal(match5v5.json.data!.teamA.length, 5);
+  assert.equal(match5v5.json.data!.teamB.length, 5);
+  assert.ok(typeof match5v5.json.data!.teamA[0].slotX === 'number');
+  assert.ok((match5v5.json.data!.teamA[0].combatPower ?? 0) > 500);
 });

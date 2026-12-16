@@ -525,15 +525,15 @@ export function evaluateTeamSynergies(
     });
   }
 
-  // 5. Trận Pháp Tam Tài (3 cá có 3 vai trò chiến đấu khác nhau)
-  if (team.length === 3) {
+  // 5. Trận Pháp Tam Tài (3+ cá có ít nhất 3 vai trò chiến đấu khác nhau — áp dụng cả 3v3 & 5v5)
+  if (team.length >= 3) {
     const roles = new Set(
       team.map((u) => {
         const raw = u.combatRole || getSpeciesById(u.speciesId).combatRole;
         return raw.split('(')[0].trim();
       }),
     );
-    if (roles.size === 3) {
+    if (roles.size >= 3) {
       active.push({
         code: 'SYN_TAM_TAI',
         vnName: 'Trận Pháp Tam Tài',

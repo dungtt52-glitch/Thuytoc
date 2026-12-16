@@ -6,10 +6,11 @@ import {
   HttpCode,
   Param,
   Post,
+  Put,
   UseGuards,
 } from '@nestjs/common';
 import { AuthUserPayload, CurrentUser, JwtAuthGuard } from '../../common/auth.guard';
-import { StartBattleDto } from './battle.dto';
+import { SaveFormationDto, StartBattleDto } from './battle.dto';
 import { BattleService } from './battle.service';
 
 @Controller('battles')
@@ -20,6 +21,17 @@ export class BattleController {
   @Get('arena')
   getArena(@CurrentUser() user: AuthUserPayload) {
     return this.battleService.listArenaOverview(user.sub);
+  }
+
+  @Get('formations')
+  getFormations(@CurrentUser() user: AuthUserPayload) {
+    return this.battleService.getPlayerFormations(user.sub);
+  }
+
+  @Put('formations')
+  @HttpCode(200)
+  saveFormation(@CurrentUser() user: AuthUserPayload, @Body() dto: SaveFormationDto) {
+    return this.battleService.savePlayerFormation(user.sub, dto);
   }
 
   @Post('start')

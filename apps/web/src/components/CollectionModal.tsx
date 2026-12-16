@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import type { FishDto, FishRelationshipDto, Rarity, WalletDto } from '@thuytoc/shared-types';
 import { LockState } from '@thuytoc/shared-types';
-import { RELIC_MAP, SPECIES_LIST } from '@thuytoc/game-data';
+import { computeFishCombatPower, RELIC_MAP, SPECIES_LIST } from '@thuytoc/game-data';
 import { api, ApiClientError } from '../services/api';
 import { soundEngine } from '../services/audio';
 import { CustomConfirmModal } from './CustomConfirmModal';
@@ -41,8 +41,7 @@ const RARITY_RANK: Record<Rarity, number> = {
 };
 
 function computeCombatPower(fish: FishDto): number {
-  const s = fish.combatStats;
-  return Math.round(s.hp * 0.25 + s.atk * 2 + s.def * 1.5 + s.spd * 1.2);
+  return computeFishCombatPower(fish);
 }
 
 interface CollectionModalProps {
@@ -85,6 +84,7 @@ export function CollectionModal({
   const [speciesFilter, setSpeciesFilter] = useState<string>('ALL');
   const [rarityFilter, setRarityFilter] = useState<string>('ALL');
   const [locationFilter, setLocationFilter] = useState<'ALL' | 'IN_TANK' | 'STORAGE'>('ALL');
+  const [sortBy, setSortBy] = useState<'CP_DESC' | 'LEVEL_DESC' | 'RARITY_DESC' | 'DEFAULT'>('CP_DESC');
   const [busyFishId, setBusyFishId] = useState<string | null>(null);
   const [inspectedFishId, setInspectedFishId] = useState<string | null>(null);
 
@@ -98,7 +98,7 @@ export function CollectionModal({
   const [bulkMaxRarity, setBulkMaxRarity] = useState<'N' | 'R' | 'SR' | 'SSR'>('R');
   const [bulkLevelBelow, setBulkLevelBelow] = useState<'ANY' | '2' | '3' | '5'>('ANY');
   const [bulkAtkBelow, setBulkAtkBelow] = useState<'ANY' | '80' | '100' | '120' | '150'>('ANY');
-  const [bulkPowerBelow, setBulkPowerBelow] = useState<'ANY' | '450' | '600' | '750' | '900'>('ANY');
+  const [bulkPowerBelow, setBulkPowerBelow] = useState<'ANY' | '950' | '1200' | '1500' | '2000'>('ANY');
   const [protectHuyenQuang, setProtectHuyenQuang] = useState(true);
   const [protectRelic, setProtectRelic] = useState(true);
   const [protectBred, setProtectBred] = useState(false);
@@ -152,9 +152,9 @@ export function CollectionModal({
     [fishes],
   );
 
-  // Strictly distinguish in-any-aquarium vs truly in storage
+  // Strictly distinguish in-any-aquarium vs truly in storage + sort by Combat Power!
   const filtered = useMemo(() => {
-    return fishes.filter((f) => {
+    const list = fishes.filter((f) => {
       if (speciesFilter !== 'ALL' && f.speciesId !== speciesFilter) return false;
       if (rarityFilter !== 'ALL' && f.rarity !== rarityFilter) return false;
       const inAnyTank = Boolean(f.inAquariumId);
@@ -162,7 +162,19 @@ export function CollectionModal({
       if (locationFilter === 'STORAGE' && inAnyTank) return false;
       return true;
     });
-  }, [fishes, locationFilter, rarityFilter, speciesFilter]);
+    if (sortBy === 'CP_DESC') {
+      return [...list].sort((a, b) => computeCombatPower(b) - computeCombatPower(a));
+    }
+    if (sortBy === 'LEVEL_DESC') {
+      return [...list].sort((a, b) => b.level - a.level || computeCombatPower(b) - computeCombatPower(a));
+    }
+    if (sortBy === 'RARITY_DESC') {
+      return [...list].sort(
+        (a, b) => RARITY_RANK[b.rarity] - RARITY_RANK[a.rarity] || computeCombatPower(b) - computeCombatPower(a),
+      );
+    }
+    return list;
+  }, [fishes, locationFilter, rarityFilter, sortBy, speciesFilter]);
 
   const isEligibleForRelease = (f: FishDto): boolean =>
     !f.inAquariumId && f.lockState === LockState.FREE && !f.isFavorite;
@@ -544,6 +556,20 @@ export function CollectionModal({
                 </option>
               ))}
             </select>
+
+            <select
+              className="input-light"
+              style={{ width: 'auto', minHeight: 36, fontSize: 13 }}
+              value={sortBy}
+              aria-label="Sắp xếp cá"
+              onChange={(e) => setSortBy(e.target.value as 'CP_DESC' | 'LEVEL_DESC' | 'RARITY_DESC' | 'DEFAULT')}
+              data-testid="collection-sort-select"
+            >
+              <option value="CP_DESC">⚡ Chiến Lực cao → thấp</option>
+              <option value="LEVEL_DESC">Cấp độ cao → thấp</option>
+              <option value="RARITY_DESC">Độ hiếm cao → thấp</option>
+              <option value="DEFAULT">Mặc định</option>
+            </select>
           </div>
 
           <button
@@ -643,19 +669,19 @@ export function CollectionModal({
               </label>
 
               <label style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 12.5, color: '#4c3828' }}>
-                <span>Lực chiến:</span>
+                <span>Chiến Lực:</span>
                 <select
                   className="input-light"
                   style={{ width: 'auto', minHeight: 32, fontSize: 12.5, padding: '2px 8px' }}
                   value={bulkPowerBelow}
-                  onChange={(e) => setBulkPowerBelow(e.target.value as 'ANY' | '450' | '600' | '750' | '900')}
+                  onChange={(e) => setBulkPowerBelow(e.target.value as 'ANY' | '950' | '1200' | '1500' | '2000')}
                   data-testid="bulk-rule-power"
                 >
-                  <option value="ANY">Mọi lực chiến</option>
-                  <option value="450">Dưới 450</option>
-                  <option value="600">Dưới 600</option>
-                  <option value="750">Dưới 750</option>
-                  <option value="900">Dưới 900</option>
+                  <option value="ANY">Mọi Chiến Lực</option>
+                  <option value="950">Dưới 950</option>
+                  <option value="1200">Dưới 1.200</option>
+                  <option value="1500">Dưới 1.500</option>
+                  <option value="2000">Dưới 2.000</option>
                 </select>
               </label>
             </div>
@@ -855,9 +881,22 @@ export function CollectionModal({
                       <div style={{ fontSize: 12, color: 'var(--text-on-light-secondary)' }}>
                         {fish.speciesVnName} • F{fish.generation}
                       </div>
-                      <div style={{ fontSize: 11.5, color: 'var(--text-on-light-muted)', marginTop: 2 }}>
-                        ATK <strong>{fish.combatStats.atk}</strong> • LC <strong>{power}</strong> •{' '}
-                        <strong>{fish.personality.primaryVnName}</strong>
+                      <div style={{ fontSize: 11.5, color: 'var(--text-on-light-muted)', marginTop: 2, display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
+                        <span
+                          style={{
+                            fontWeight: 800,
+                            padding: '1px 6px',
+                            borderRadius: 99,
+                            background: '#fbf0cf',
+                            border: '1px solid #d9ab43',
+                            color: '#734800',
+                            fontSize: 11,
+                          }}
+                        >
+                          ⚡ CL {power.toLocaleString('vi-VN')}
+                        </span>
+                        <span>ATK <strong>{fish.combatStats.atk}</strong></span>
+                        <span>• <strong>{fish.personality.primaryVnName}</strong></span>
                       </div>
                       {relic && (
                         <div style={{ fontSize: 11, color: '#8a5b0c', marginTop: 2, display: 'flex', alignItems: 'center', gap: 4 }}>

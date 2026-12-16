@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import type { FishDto, FishRelationshipDto } from '@thuytoc/shared-types';
 import { LifeStage, RelationshipStatus } from '@thuytoc/shared-types';
-import { getSpeciesById, RELIC_MAP } from '@thuytoc/game-data';
+import { computeFishCombatPower, getSpeciesById, RELIC_MAP } from '@thuytoc/game-data';
 import {
   computeEffectiveFishStats,
   getDetailedFishSkills,
@@ -70,6 +70,7 @@ export function QuickFishDrawer({
 }: QuickFishDrawerProps) {
   const species = getSpeciesById(fish.speciesId);
   const effStats = computeEffectiveFishStats(fish);
+  const fishCombatPower = computeFishCombatPower(fish);
   const skills = getDetailedFishSkills(fish);
   const pGuide = getPersonalityGuideEntry(fish.personality.primaryPersonalityId);
   const equippedRelic = fish.equippedRelicCode ? RELIC_MAP[fish.equippedRelicCode] : null;
@@ -238,13 +239,24 @@ export function QuickFishDrawer({
           }}
           data-testid="quick-fish-stats-card"
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
             <span style={{ fontSize: 11.5, fontWeight: 700, color: '#9ee7d8', display: 'flex', alignItems: 'center', gap: 5 }}>
               <Swords size={13} />
               <span>CHỈ SỐ CHIẾN ĐẤU (LV.{fish.level})</span>
             </span>
-            <span style={{ fontSize: 11, color: 'var(--text-on-dark-muted)' }}>
-              HP trận ~{effStats.battleMaxHp}
+            <span
+              style={{
+                fontSize: 11.5,
+                fontWeight: 800,
+                padding: '1px 8px',
+                borderRadius: 99,
+                background: 'rgba(245, 203, 108, 0.2)',
+                border: '1px solid rgba(245, 203, 108, 0.5)',
+                color: '#ffe28e',
+              }}
+              data-testid="quick-fish-cp-badge"
+            >
+              ⚡ Chiến Lực {fishCombatPower.toLocaleString('vi-VN')}
             </span>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>

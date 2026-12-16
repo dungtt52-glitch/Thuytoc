@@ -2627,27 +2627,59 @@ export class AquariumScene extends Phaser.Scene {
     side: 'A' | 'B',
     index: number,
     teamSize: number,
+    unit?: BattleCombatantSnapshot,
   ): { x: number; y: number; scaleMult: number } {
     const w = this.scale.width || 1280;
     const h = this.scale.height || 720;
     const isMobile = w <= 820;
 
-    // Map team sizes (1, 2, 3) onto visually balanced vertical lanes
+    const scaleMult =
+      teamSize >= 4
+        ? isMobile
+          ? 0.58
+          : 0.84
+        : teamSize === 1
+          ? isMobile
+            ? 0.9
+            : 1.22
+          : isMobile
+            ? 0.72
+            : 1.04;
+
+    if (unit && typeof unit.slotX === 'number' && typeof unit.slotY === 'number') {
+      const clampedX = Phaser.Math.Clamp(unit.slotX, 0.12, 0.88);
+      const clampedY = Phaser.Math.Clamp(unit.slotY, 0.14, 0.86);
+      const xFrac = side === 'A' ? 0.08 + clampedX * 0.36 : 0.92 - clampedX * 0.36;
+      const yFrac = isMobile ? 0.20 + clampedY * 0.54 : 0.17 + clampedY * 0.61;
+      return { x: w * xFrac, y: h * yFrac, scaleMult };
+    }
+
+    // Legacy fallback mapping for replays without slot coordinates
+    if (teamSize >= 4) {
+      const coords5: Array<[number, number]> = [
+        [0.37, 0.48],
+        [0.26, 0.30],
+        [0.26, 0.66],
+        [0.15, 0.32],
+        [0.15, 0.64],
+      ];
+      const [ax, ay] = coords5[index % 5];
+      return {
+        x: w * (side === 'A' ? ax : 1 - ax),
+        y: h * ay,
+        scaleMult,
+      };
+    }
+
     const laneIndices = teamSize === 1 ? [1] : teamSize === 2 ? [0, 2] : [0, 1, 2];
     const lane = laneIndices[index] ?? 1;
-
     const laneYFracs = isMobile ? [0.31, 0.49, 0.66] : [0.30, 0.49, 0.68];
-    // Slot 0 (#1 Tiên Phong) sits foremost toward center; Slot 1 (#2 Trung Quân) mid; Slot 2 (#3 Hậu Vệ) back!
     const sideAXFracs = isMobile ? [0.31, 0.24, 0.18] : [0.33, 0.25, 0.18];
     const sideBXFracs = isMobile ? [0.69, 0.74, 0.80] : [0.67, 0.73, 0.80];
 
     const xFrac = side === 'A' ? sideAXFracs[lane] : sideBXFracs[lane];
     const yFrac = laneYFracs[lane];
-    return {
-      x: w * xFrac,
-      y: h * yFrac,
-      scaleMult: isMobile ? 0.72 : 1.04,
-    };
+    return { x: w * xFrac, y: h * yFrac, scaleMult };
   }
 
   private clearBattleEntities(): void {
@@ -2688,7 +2720,7 @@ export class AquariumScene extends Phaser.Scene {
         const variant =
           species.variants.find((v) => v.code === unit.variantCode) ?? species.variants[0];
         const textures = ensurePhaserFishTextures(this, unit.speciesId, variant.code);
-        const anchor = this.getBattleAnchor(side, idx, team.length);
+        const anchor = this.getBattleAnchor(side, idx, team.length, unit);
         const bossScaleMult = unit.visualScale ?? 1;
         const baseScale = getSpeciesVisualScale(unit.speciesId) * anchor.scaleMult * bossScaleMult;
 
@@ -2801,7 +2833,7 @@ export class AquariumScene extends Phaser.Scene {
       team.forEach((u, idx) => {
         const bu = this.battleUnits.get(u.unitId);
         if (!bu) return;
-        const anchor = this.getBattleAnchor(side, idx, team.length);
+        const anchor = this.getBattleAnchor(side, idx, team.length, u);
         bu.homeX = anchor.x;
         bu.homeY = anchor.y;
         const bossScaleMult = u.visualScale ?? 1;

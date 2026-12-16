@@ -122,12 +122,13 @@ export function TankBattleOverlay({
 
           <StatusBadge
             tone="info"
-            label={`${match.mode} • ${currentEvent?.timeSec ?? 0}s / ${match.durationSec}s`}
+            label={`${match.mode}${match.format ? ` ${match.format}` : ''} • ${currentEvent?.timeSec ?? 0}s / ${match.durationSec}s`}
           />
         </div>
 
-        {/* Active Vietnamese Team Synergies & Boss Leader Alert */}
+        {/* Active Vietnamese Team Synergies (Both Team A & Team B!) & Boss Leader Alert */}
         {((match.activeSynergiesA && match.activeSynergiesA.length > 0) ||
+          (match.activeSynergiesB && match.activeSynergiesB.length > 0) ||
           match.teamB.some((u) => u.isBossLeader)) && (
           <div
             style={{
@@ -165,8 +166,8 @@ export function TankBattleOverlay({
               ))}
             {(match.activeSynergiesA ?? []).map((syn) => (
               <span
-                key={syn.code}
-                title={syn.description}
+                key={`A-${syn.code}`}
+                title={`Đội bạn: ${syn.description}`}
                 style={{
                   fontSize: 11,
                   fontWeight: 700,
@@ -177,7 +178,24 @@ export function TankBattleOverlay({
                   color: '#eef9f7',
                 }}
               >
-                ✦ {syn.vnName}
+                ✦ Ta: {syn.vnName}
+              </span>
+            ))}
+            {(match.activeSynergiesB ?? []).map((syn) => (
+              <span
+                key={`B-${syn.code}`}
+                title={`Đối thủ: ${syn.description}`}
+                style={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  padding: '3px 9px',
+                  borderRadius: 99,
+                  background: 'rgba(66, 26, 26, 0.88)',
+                  border: `1px solid ${syn.badgeColor}`,
+                  color: '#ffded8',
+                }}
+              >
+                🛡 Địch: {syn.vnName}
               </span>
             ))}
           </div>

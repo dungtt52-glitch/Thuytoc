@@ -469,10 +469,65 @@ export interface PedigreeNodeDto {
 // MILESTONE 3 DTOs: AUTO BATTLE, MULTIPLAYER, MARKETPLACE, QUESTS & ADMIN
 // ============================================================================
 
+export type BattleFormat = '1v1' | '3v3' | '5v5';
+export type FormationLane = 'FRONT' | 'MID' | 'BACK';
+
+export interface FormationSlotLayoutDto {
+  index: number;
+  lane: FormationLane;
+  label: string;
+  xPct: number; // 0.15..0.85 within team half
+  yPct: number; // 0.18..0.82 vertically
+}
+
+export interface FormationBuffSpec {
+  allHpPct?: number;
+  allAtkPct?: number;
+  allDefPct?: number;
+  allSpdPct?: number;
+  allCritAdd?: number;
+  allResAdd?: number;
+  frontDefPct?: number;
+  frontHpPct?: number;
+  frontStartEnergy?: number;
+  midAtkPct?: number;
+  midHpPct?: number;
+  midStartEnergy?: number;
+  backAtkPct?: number;
+  backCritAdd?: number;
+}
+
+export interface FormationConfigDto {
+  code: string;
+  format: BattleFormat;
+  vnName: string;
+  shortTag: string;
+  description: string;
+  buffSummary: string;
+  accentHex: string;
+  buffs: FormationBuffSpec;
+  slots: FormationSlotLayoutDto[];
+}
+
+export interface SavedFormationDto {
+  format: BattleFormat;
+  formationCode: string;
+  slots: Array<string | null>;
+}
+
+export interface PlayerFormationsDto {
+  attack: Record<BattleFormat, SavedFormationDto>;
+  defense: Record<BattleFormat, SavedFormationDto>;
+}
+
 export interface BattleCombatantSnapshot {
   unitId: string;
   side: 'A' | 'B';
-  slot: number; // 0, 1, 2
+  slot: number; // 0..4
+  lane?: FormationLane;
+  slotX?: number;
+  slotY?: number;
+  combatPower?: number;
   fishId: string | null;
   speciesId: string;
   speciesVnName: string;
@@ -568,6 +623,9 @@ export interface BattleDailyLimitsOverviewDto {
 export interface BattleMatchResultDto {
   matchId: string;
   mode: string;
+  format?: BattleFormat;
+  formationCodeA?: string;
+  formationCodeB?: string;
   stageCode?: string;
   opponentName: string;
   opponentIsBot: boolean;
@@ -578,6 +636,7 @@ export interface BattleMatchResultDto {
   teamA: BattleCombatantSnapshot[];
   teamB: BattleCombatantSnapshot[];
   activeSynergiesA?: TeamSynergyDto[];
+  activeSynergiesB?: TeamSynergyDto[];
   firstClearBonus?: { gold: number; jade: number; gachaTickets: number } | null;
   isPracticeMatch?: boolean;
   rewardLimitNote?: string | null;

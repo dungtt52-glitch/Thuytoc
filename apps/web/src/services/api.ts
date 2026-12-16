@@ -7,6 +7,7 @@ import type {
   AquariumLedMode,
   AquariumTemplateConfig,
   BattleDailyLimitsOverviewDto,
+  BattleFormat,
   BattleHistorySummaryDto,
   BattleMatchResultDto,
   BreedingPreviewDto,
@@ -35,6 +36,7 @@ import type {
   MarketplaceBuyOrderDto,
   MarketplaceListingDto,
   PedigreeNodeDto,
+  PlayerFormationsDto,
   PlayerMeDto,
   PublicPlayerSummaryDto,
   QuestItemDto,
@@ -488,6 +490,7 @@ export const api = {
     campaignChapters: CampaignChapterSummaryDto[];
     clearedStageCodes: string[];
     dailyLimits: BattleDailyLimitsOverviewDto;
+    formations: PlayerFormationsDto;
     pvpOpponents: Array<{
       userId: string;
       username: string;
@@ -495,6 +498,8 @@ export const api = {
       title: string;
       pvpElo: number;
       isBot: boolean;
+      defensePower?: number;
+      defenseFormationCode?: string;
       squadPreview: Array<{
         speciesId: string;
         speciesVnName: string;
@@ -507,8 +512,26 @@ export const api = {
     return rawFetch('/battles/arena');
   },
 
+  getBattleFormations(): Promise<PlayerFormationsDto> {
+    return rawFetch<PlayerFormationsDto>('/battles/formations');
+  },
+
+  saveBattleFormation(payload: {
+    role: 'ATTACK' | 'DEFENSE';
+    format: BattleFormat;
+    formationCode: string;
+    slots: Array<string | null>;
+  }): Promise<PlayerFormationsDto> {
+    return rawFetch<PlayerFormationsDto>('/battles/formations', {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    });
+  },
+
   startBattle(payload: {
     mode: 'PVE' | 'PVP' | 'RANKED' | 'TOURNAMENT' | 'BOSS';
+    format?: BattleFormat;
+    formationCode?: string;
     squadFishIds: string[];
     stageCode?: string;
     opponentUserId?: string;
