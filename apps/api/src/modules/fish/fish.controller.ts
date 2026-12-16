@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, UseGuards } from '@nestjs/common';
-import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { AuthUserPayload, CurrentUser, JwtAuthGuard } from '../../common/auth.guard';
 import { FishService } from './fish.service';
 
@@ -14,6 +14,14 @@ class EquipRelicDto {
   @IsOptional()
   @IsString()
   relicCode?: string | null;
+}
+
+class ReleaseBulkDto {
+  @IsArray()
+  @ArrayMinSize(1, { message: 'Vui lòng chọn ít nhất 1 cá thể để phóng sinh.' })
+  @ArrayMaxSize(100, { message: 'Mỗi lần phóng sinh hàng loạt tối đa 100 cá thể.' })
+  @IsString({ each: true })
+  fishIds: string[];
 }
 
 @Controller()
@@ -91,6 +99,13 @@ export class FishController {
   @HttpCode(200)
   trainFish(@CurrentUser() user: AuthUserPayload, @Param('fishId') fishId: string) {
     return this.fishService.trainFish(user.sub, fishId);
+  }
+
+  @Post('fish/release-bulk')
+  @UseGuards(JwtAuthGuard)
+  @HttpCode(200)
+  releaseFishBulk(@CurrentUser() user: AuthUserPayload, @Body() dto: ReleaseBulkDto) {
+    return this.fishService.releaseFishBulk(user.sub, dto.fishIds);
   }
 
   @Post('fish/:fishId/release')

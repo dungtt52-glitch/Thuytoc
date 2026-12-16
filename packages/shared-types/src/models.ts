@@ -885,3 +885,36 @@ export interface ReleaseFishResponseDto {
   };
   wallet: WalletDto;
 }
+
+export interface BulkReleaseFishResponseDto {
+  releasedCount: number;
+  releasedFishIds: string[];
+  rewards: {
+    gold: number;
+    ecologyPoints: number;
+    totalShards: number;
+    huyenQuangCount: number;
+  };
+  shardsGained: Array<{
+    speciesId: string;
+    speciesVnName: string;
+    rarity: Rarity;
+    amount: number;
+  }>;
+  wallet: WalletDto;
+}
+
+export interface AdminGrantCurrencyResponseDto {
+  targetUser: {
+    id: string;
+    username: string;
+    email: string;
+  };
+  granted: {
+    gold: number;
+    jade: number;
+    gachaTickets: number;
+    ecologyPoints: number;
+  };
+  wallet: WalletDto;
+}

@@ -9,6 +9,7 @@ import type {
   BattleMatchResultDto,
   BreedingPreviewDto,
   BreedingRecordDto,
+  BulkReleaseFishResponseDto,
   DecorCatalogItemConfig,
   DirectTradeSessionDto,
   ExhibitionResultDto,
@@ -840,5 +841,12 @@ export const api = {
 
   releaseFish(fishId: string): Promise<ReleaseFishResponseDto> {
     return rawFetch<ReleaseFishResponseDto>(`/fish/${fishId}/release`, { method: 'POST' });
+  },
+
+  releaseFishBulk(fishIds: string[]): Promise<BulkReleaseFishResponseDto> {
+    return rawFetch<BulkReleaseFishResponseDto>('/fish/release-bulk', {
+      method: 'POST',
+      body: JSON.stringify({ fishIds }),
+    });
   },
 };

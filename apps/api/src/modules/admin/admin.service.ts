@@ -1,5 +1,5 @@
-import { ForbiddenException, Injectable } from '@nestjs/common';
-import { AdminEconomyDashboardDto, PersonalityId, Rarity } from '@thuytoc/shared-types';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { AdminEconomyDashboardDto, AdminGrantCurrencyResponseDto, PersonalityId, Rarity } from '@thuytoc/shared-types';
 import { PERSONALITIES_LIST, SPECIES_LIST } from '@thuytoc/game-data';
 import { PrismaService } from '../../common/prisma.service';
 
@@ -146,5 +146,118 @@ export class AdminService {
       speciesWinRates,
       personalityUsage,
     };
+  }
+
+  /**
+   * Audited Admin currency grant (ADMIN role strictly enforced by controller).
+   */
+  async grantCurrency(
+    adminUserId: string,
+    input: {
+      identifier: string;
+      gold?: number;
+      jade?: number;
+      gachaTickets?: number;
+      ecologyPoints?: number;
+      reason?: string;
+    },
+  ): Promise<AdminGrantCurrencyResponseDto> {
+    const cleanId = input.identifier.trim();
+    const gold = Math.max(0, Math.floor(input.gold ?? 0));
+    const jade = Math.max(0, Math.floor(input.jade ?? 0));
+    const gachaTickets = Math.max(0, Math.floor(input.gachaTickets ?? 0));
+    const ecologyPoints = Math.max(0, Math.floor(input.ecologyPoints ?? 0));
+
+    if (gold === 0 && jade === 0 && gachaTickets === 0 && ecologyPoints === 0) {
+      throw new BadRequestException({
+        code: 'EMPTY_GRANT',
+        message: 'Phải chỉ định ít nhất 1 loại tài nguyên (> 0) để cấp phát.',
+      });
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const target = await tx.user.findFirst({
+        where: {
+          deletedAt: null,
+          OR: [
+            { username: { equals: cleanId, mode: 'insensitive' } },
+            { email: { equals: cleanId, mode: 'insensitive' } },
+          ],
+        },
+        select: { id: true, username: true, email: true },
+      });
+
+      if (!target) {
+        throw new NotFoundException({
+          code: 'USER_NOT_FOUND',
+          message: `Không tìm thấy tài khoản "${cleanId}".`,
+        });
+      }
+
+      const wallet = await tx.playerWallet.update({
+        where: { userId: target.id },
+        data: {
+          ...(gold > 0 ? { gold: { increment: BigInt(gold) } } : {}),
+          ...(jade > 0 ? { jade: { increment: BigInt(jade) } } : {}),
+          ...(gachaTickets > 0 ? { gachaTickets: { increment: gachaTickets } } : {}),
+          ...(ecologyPoints > 0 ? { ecologyPoints: { increment: ecologyPoints } } : {}),
+          version: { increment: 1 },
+        },
+      });
+
+      const ts = Date.now();
+      const reasonTag = input.reason?.trim() || 'ADMIN_GRANT';
+      if (gold > 0) {
+        await tx.currencyTransaction.create({
+          data: {
+            userId: target.id,
+            currencyType: 'GOLD',
+            amountDelta: BigInt(gold),
+            balanceAfter: wallet.gold,
+            reasonCode: 'ADMIN_GRANT',
+            refId: `${adminUserId}:${reasonTag}`.slice(0, 64),
+            idempotencyKey: `admin_grant:gold:${target.id.slice(0, 8)}:${ts}`,
+          },
+        });
+      }
+      if (jade > 0) {
+        await tx.currencyTransaction.create({
+          data: {
+            userId: target.id,
+            currencyType: 'JADE',
+            amountDelta: BigInt(jade),
+            balanceAfter: wallet.jade,
+            reasonCode: 'ADMIN_GRANT',
+            refId: `${adminUserId}:${reasonTag}`.slice(0, 64),
+            idempotencyKey: `admin_grant:jade:${target.id.slice(0, 8)}:${ts}`,
+          },
+        });
+      }
+      if (ecologyPoints > 0) {
+        await tx.currencyTransaction.create({
+          data: {
+            userId: target.id,
+            currencyType: 'ECOLOGY',
+            amountDelta: BigInt(ecologyPoints),
+            balanceAfter: BigInt(wallet.ecologyPoints),
+            reasonCode: 'ADMIN_GRANT',
+            refId: `${adminUserId}:${reasonTag}`.slice(0, 64),
+            idempotencyKey: `admin_grant:eco:${target.id.slice(0, 8)}:${ts}`,
+          },
+        });
+      }
+
+      return {
+        targetUser: target,
+        granted: { gold, jade, gachaTickets, ecologyPoints },
+        wallet: {
+          gold: Number(wallet.gold),
+          jade: Number(wallet.jade),
+          gachaTickets: wallet.gachaTickets,
+          prestigePoints: wallet.prestigePoints,
+          ecologyPoints: wallet.ecologyPoints,
+        },
+      };
+    });
   }
 }

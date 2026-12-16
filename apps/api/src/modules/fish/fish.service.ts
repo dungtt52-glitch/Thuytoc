@@ -627,4 +627,205 @@ export class FishService {
       };
     });
   }
+
+  /**
+   * Phóng sinh hàng loạt (Bulk Release Fish — Atomic Server Transaction).
+   * Validates ownership, FREE lock state, storage-only (not in aquarium), and preserves >= 1 living fish.
+   */
+  async releaseFishBulk(userId: string, rawFishIds: string[]) {
+    const fishIds = Array.from(new Set(rawFishIds.map((id) => id.trim()).filter(Boolean)));
+    if (fishIds.length === 0) {
+      throw new BadRequestException({
+        code: 'EMPTY_SELECTION',
+        message: 'Vui lòng chọn ít nhất 1 cá thể để phóng sinh.',
+      });
+    }
+
+    const REWARD_TABLE: Record<Rarity, { gold: number; ecologyPoints: number; shardsAmount: number }> = {
+      [Rarity.N]: { gold: 45, ecologyPoints: 15, shardsAmount: 4 },
+      [Rarity.R]: { gold: 90, ecologyPoints: 25, shardsAmount: 8 },
+      [Rarity.SR]: { gold: 180, ecologyPoints: 40, shardsAmount: 15 },
+      [Rarity.SSR]: { gold: 420, ecologyPoints: 70, shardsAmount: 30 },
+      [Rarity.UR]: { gold: 950, ecologyPoints: 120, shardsAmount: 55 },
+    };
+
+    return this.prisma.$transaction(async (tx) => {
+      const fishes = await tx.fishInstance.findMany({
+        where: {
+          fishId: { in: fishIds },
+          ownerId: userId,
+          deletedAt: null,
+        },
+        include: {
+          species: true,
+          genetics: true,
+          aquariumPlacement: true,
+        },
+      });
+
+      if (fishes.length !== fishIds.length) {
+        throw new NotFoundException({
+          code: 'FISH_NOT_FOUND',
+          message: 'Một số cá thể đã chọn không tồn tại hoặc không thuộc quyền sở hữu của bạn.',
+        });
+      }
+
+      const inTankFish = fishes.find((f) => Boolean(f.aquariumPlacement));
+      if (inTankFish) {
+        throw new BadRequestException({
+          code: 'FISH_IN_AQUARIUM',
+          message: `Cá ${inTankFish.nickname} đang bơi trong hồ. Hãy cất vào Kho trước khi phóng sinh hàng loạt.`,
+        });
+      }
+
+      const lockedFish = fishes.find((f) => f.lockState !== LockState.FREE);
+      if (lockedFish) {
+        throw new BadRequestException({
+          code: 'FISH_LOCKED',
+          message: `Cá ${lockedFish.nickname} đang ở trạng thái khóa (${lockedFish.lockState}), không thể phóng sinh.`,
+        });
+      }
+
+      const totalLiving = await tx.fishInstance.count({
+        where: { ownerId: userId, deletedAt: null },
+      });
+      if (totalLiving - fishes.length < 1) {
+        throw new BadRequestException({
+          code: 'LAST_FISH_PROTECTED',
+          message: 'Không thể phóng sinh hết toàn bộ đàn cá! Phải giữ lại ít nhất 1 con cá.',
+        });
+      }
+
+      // Atomic batch soft-delete (prevents concurrent double-release)
+      const updated = await tx.fishInstance.updateMany({
+        where: {
+          fishId: { in: fishIds },
+          ownerId: userId,
+          deletedAt: null,
+          lockState: LockState.FREE,
+        },
+        data: { deletedAt: new Date(), lockState: LockState.RELEASED },
+      });
+      if (updated.count !== fishIds.length) {
+        throw new BadRequestException({
+          code: 'FISH_ALREADY_RELEASED',
+          message: 'Một số cá thể đã được phóng sinh hoặc thay đổi trạng thái. Vui lòng tải lại Kho cá.',
+        });
+      }
+
+      let totalGold = 0;
+      let totalEcology = 0;
+      let totalShards = 0;
+      let huyenQuangCount = 0;
+      const shardGroups = new Map<
+        string,
+        { speciesId: string; speciesVnName: string; rarity: Rarity; amount: number }
+      >();
+
+      const auditRows = fishes.map((fish) => {
+        const rarity = fish.rarity as Rarity;
+        const base = REWARD_TABLE[rarity] ?? REWARD_TABLE[Rarity.N];
+        const isHuyenQuang = Boolean(
+          (fish.genetics?.patternGene as { isHuyenQuang?: boolean; mutation?: string | null } | null)?.isHuyenQuang ||
+            String((fish.genetics?.patternGene as { mutation?: string | null } | null)?.mutation ?? '').includes(
+              'Huyền Quang',
+            ),
+        );
+        const eco = base.ecologyPoints + (isHuyenQuang ? 15 : 0);
+        if (isHuyenQuang) huyenQuangCount += 1;
+        totalGold += base.gold;
+        totalEcology += eco;
+        totalShards += base.shardsAmount;
+
+        const key = `${fish.speciesId}:${rarity}`;
+        const existing = shardGroups.get(key);
+        if (existing) {
+          existing.amount += base.shardsAmount;
+        } else {
+          shardGroups.set(key, {
+            speciesId: fish.speciesId,
+            speciesVnName: fish.species.vnName,
+            rarity,
+            amount: base.shardsAmount,
+          });
+        }
+
+        return {
+          fishId: fish.fishId,
+          action: 'FISH_RELEASED',
+          fromOwnerId: userId,
+          toOwnerId: null,
+          metaJson: {
+            bulk: true,
+            speciesId: fish.speciesId,
+            rarity,
+            isHuyenQuang,
+            rewards: { gold: base.gold, ecologyPoints: eco, shardsAmount: base.shardsAmount },
+          },
+        };
+      });
+
+      await tx.fishAuditLog.createMany({ data: auditRows });
+
+      const shardsGained = Array.from(shardGroups.values());
+      for (const grp of shardsGained) {
+        await tx.fishShard.upsert({
+          where: {
+            userId_speciesId_rarity: {
+              userId,
+              speciesId: grp.speciesId,
+              rarity: grp.rarity,
+            },
+          },
+          update: { amount: { increment: grp.amount } },
+          create: {
+            userId,
+            speciesId: grp.speciesId,
+            rarity: grp.rarity,
+            amount: grp.amount,
+          },
+        });
+      }
+
+      const wallet = await tx.playerWallet.update({
+        where: { userId },
+        data: {
+          gold: { increment: BigInt(totalGold) },
+          ecologyPoints: { increment: totalEcology },
+          version: { increment: 1 },
+        },
+      });
+
+      await tx.currencyTransaction.create({
+        data: {
+          userId,
+          currencyType: 'GOLD',
+          amountDelta: BigInt(totalGold),
+          balanceAfter: wallet.gold,
+          reasonCode: 'FISH_RELEASE_BULK',
+          refId: `${fishes.length}_fish`,
+          idempotencyKey: `release_bulk:${userId.slice(0, 8)}:${Date.now()}:${fishes.length}`,
+        },
+      });
+
+      return {
+        releasedCount: fishes.length,
+        releasedFishIds: fishes.map((f) => f.fishId),
+        rewards: {
+          gold: totalGold,
+          ecologyPoints: totalEcology,
+          totalShards,
+          huyenQuangCount,
+        },
+        shardsGained,
+        wallet: {
+          gold: Number(wallet.gold),
+          jade: Number(wallet.jade),
+          gachaTickets: wallet.gachaTickets,
+          prestigePoints: wallet.prestigePoints,
+          ecologyPoints: wallet.ecologyPoints,
+        },
+      };
+    });
+  }
 }

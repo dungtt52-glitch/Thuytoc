@@ -167,4 +167,87 @@ test('Phase 6 E2E: Interactive Siphon (Fish Waste) & Glass Algae Scraper Manual 
   assert.equal(fishListAfter.status, 200);
   assert.equal(fishListAfter.json.data!.length, fishList.json.data!.length - 1);
   assert.ok(!fishListAfter.json.data!.some((f) => f.fishId === targetFishId));
+
+  // 7. Bulk Release Fish (Phóng sinh hàng loạt):
+  // Pull 1x Gacha so we have 3 fish total, remove 2 to storage, verify LAST_FISH_PROTECTED & atomic bulk release
+  const pull1 = await req<{ items: Array<{ fish: { fishId: string } | null }> }>('/gacha/pull', {
+    method: 'POST',
+    token,
+    body: { bannerCode: 'STD_VN_STOCK_V1', count: 1, currency: 'TICKET' },
+  });
+  assert.equal(pull1.status, 200);
+
+  const listForBulk = await req<Array<{ fishId: string; inAquariumId: string | null }>>('/fish', { token });
+  assert.equal(listForBulk.status, 200);
+  // Move remaining in-tank fish to storage so we have >= 3 fish in storage to test last-fish guard & bulk release
+  for (const f of listForBulk.json.data!) {
+    if (f.inAquariumId) {
+      const rem = await req(`/aquariums/${aqId}/fish/remove`, {
+        method: 'POST',
+        token,
+        body: { fishId: f.fishId },
+      });
+      assert.equal(rem.status, 200);
+    }
+  }
+  const allStorageIds = listForBulk.json.data!.map((f) => f.fishId);
+  assert.ok(allStorageIds.length >= 3);
+
+  // 7a. Trying to bulk-release EVERY living fish must fail with 400 LAST_FISH_PROTECTED
+  const wipeAttempt = await req('/fish/release-bulk', {
+    method: 'POST',
+    token,
+    body: { fishIds: allStorageIds },
+  });
+  assert.equal(wipeAttempt.status, 400);
+  assert.equal(wipeAttempt.json.error?.code, 'LAST_FISH_PROTECTED');
+
+  // 7b. Bulk release 2 storage fish -> succeeds atomically & awards combined Gold/Ecology/Shards
+  const bulkIds = allStorageIds.slice(0, 2);
+  const walletBeforeBulk = await req<{ wallet: { gold: number; ecologyPoints: number } }>('/players/me', { token });
+  const bulkRes = await req<{
+    releasedCount: number;
+    releasedFishIds: string[];
+    rewards: { gold: number; ecologyPoints: number; totalShards: number };
+    wallet: { gold: number; ecologyPoints: number };
+  }>('/fish/release-bulk', {
+    method: 'POST',
+    token,
+    body: { fishIds: bulkIds },
+  });
+  assert.equal(bulkRes.status, 200);
+  assert.equal(bulkRes.json.data!.releasedCount, 2);
+  assert.equal(bulkRes.json.data!.releasedFishIds.length, 2);
+  assert.ok(bulkRes.json.data!.rewards.gold >= 90);
+  assert.ok(bulkRes.json.data!.rewards.totalShards >= 8);
+  assert.equal(
+    bulkRes.json.data!.wallet.gold,
+    walletBeforeBulk.json.data!.wallet.gold + bulkRes.json.data!.rewards.gold,
+  );
+
+  // 8. Admin Grant Currency RBAC & Audit verification:
+  // 8a. Regular player cannot grant currency -> 403 ADMIN_ROLE_REQUIRED
+  const nonAdminGrant = await req('/admin/grant-currency', {
+    method: 'POST',
+    token,
+    body: { identifier: `p6_${suffix}`, jade: 500 },
+  });
+  assert.equal(nonAdminGrant.status, 403);
+  assert.equal(nonAdminGrant.json.error?.code, 'ADMIN_ROLE_REQUIRED');
+
+  // 8b. Admin logs in and grants +500 Jade cleanly
+  const adminLogin = await req<{ accessToken: string }>('/auth/login', {
+    method: 'POST',
+    body: { identifier: 'admin_thuytoc', password: 'AdminThuyToc123!' },
+  });
+  assert.equal(adminLogin.status, 200);
+  const meBeforeGrant = await req<{ wallet: { jade: number } }>('/players/me', { token });
+  const grantRes = await req<{ granted: { jade: number }; wallet: { jade: number } }>('/admin/grant-currency', {
+    method: 'POST',
+    token: adminLogin.json.data!.accessToken,
+    body: { identifier: `p6_${suffix}`, jade: 500, reason: 'E2E_VERIFY' },
+  });
+  assert.equal(grantRes.status, 200);
+  assert.equal(grantRes.json.data!.granted.jade, 500);
+  assert.equal(grantRes.json.data!.wallet.jade, meBeforeGrant.json.data!.wallet.jade + 500);
 });
