@@ -235,6 +235,23 @@ export function TankBattleOverlay({
                 : ''}
             </div>
           )}
+          {match.rewardLimitNote && (
+            <div
+              style={{
+                marginTop: 8,
+                padding: '6px 12px',
+                borderRadius: 10,
+                background: 'rgba(226, 162, 59, 0.16)',
+                border: '1px solid rgba(226, 162, 59, 0.55)',
+                color: '#ffe4a8',
+                fontSize: 12,
+                fontWeight: 600,
+              }}
+              data-testid="tank-battle-limit-note"
+            >
+              ⚖ {match.rewardLimitNote}
+            </div>
+          )}
           <div style={{ display: 'flex', gap: 8, marginTop: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
             <button type="button" className="btn btn-ghost-dark btn-sm" onClick={handleReplay}>
               <RotateCcw size={14} />

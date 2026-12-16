@@ -6,6 +6,7 @@ import type {
   AquariumDetailDto,
   AquariumLedMode,
   AquariumTemplateConfig,
+  BattleDailyLimitsOverviewDto,
   BattleHistorySummaryDto,
   BattleMatchResultDto,
   BreedingPreviewDto,
@@ -486,6 +487,7 @@ export const api = {
     }>;
     campaignChapters: CampaignChapterSummaryDto[];
     clearedStageCodes: string[];
+    dailyLimits: BattleDailyLimitsOverviewDto;
     pvpOpponents: Array<{
       userId: string;
       username: string;

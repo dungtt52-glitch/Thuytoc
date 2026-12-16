@@ -7,18 +7,24 @@ import {
 import crypto from 'node:crypto';
 import {
   BattleCombatantSnapshot,
+  BattleDailyLimitsOverviewDto,
   BattleEventDto,
   BattleHistorySummaryDto,
   BattleMatchResultDto,
+  BattleMode,
   BattleRewardDto,
   LockState,
   PersonalityId,
   Rarity,
 } from '@thuytoc/shared-types';
 import {
+  BATTLE_DAILY_LOSS_REWARD_LIMIT,
+  BATTLE_DAILY_MODE_LIMITS,
+  BATTLE_DAILY_RESOURCE_CAPS,
   getAwakeningMultipliers,
   getRelicEffectiveBonuses,
   getSpeciesById,
+  getVietnamDateKey,
   MAX_RELIC_LEVEL,
   PERSONALITY_MAP,
   xpRequiredForNextLevel,
@@ -43,9 +49,73 @@ export class BattleService {
     private readonly lockService: RedisLockService,
   ) {}
 
+  private async loadDailyLimits(
+    db: { inventory: PrismaService['inventory'] },
+    userId: string,
+    dayKey = getVietnamDateKey(),
+  ): Promise<BattleDailyLimitsOverviewDto> {
+    const rows = await db.inventory.findMany({
+      where: {
+        userId,
+        itemType: 'BATTLE_DAY',
+        itemCode: { startsWith: `${dayKey}:` },
+      },
+    });
+    const map = new Map(rows.map((r) => [r.itemCode, r.quantity]));
+    const modeQuota = (m: BattleMode) => {
+      const limit = BATTLE_DAILY_MODE_LIMITS[m];
+      const used = Math.min(limit, map.get(`${dayKey}:MODE:${m}`) ?? 0);
+      return { used, limit, remaining: Math.max(0, limit - used) };
+    };
+    const lossUsed = Math.min(
+      BATTLE_DAILY_LOSS_REWARD_LIMIT,
+      map.get(`${dayKey}:LOSS`) ?? 0,
+    );
+    const pvpPrefix = `${dayKey}:PVP_OPP:`;
+    const pvpRewardedOpponentIds = rows
+      .filter((r) => r.itemCode.startsWith(pvpPrefix) && r.quantity > 0)
+      .map((r) => r.itemCode.slice(pvpPrefix.length));
+
+    return {
+      dateKey: dayKey,
+      resetLabel: 'Reset 00:00 hằng ngày (giờ VN)',
+      modes: {
+        PVE: modeQuota(BattleMode.PVE),
+        BOSS: modeQuota(BattleMode.BOSS),
+        PVP: modeQuota(BattleMode.PVP),
+        RANKED: modeQuota(BattleMode.RANKED),
+        TOURNAMENT: modeQuota(BattleMode.TOURNAMENT),
+      },
+      lossRewards: {
+        used: lossUsed,
+        limit: BATTLE_DAILY_LOSS_REWARD_LIMIT,
+        remaining: Math.max(0, BATTLE_DAILY_LOSS_REWARD_LIMIT - lossUsed),
+      },
+      pvpRewardedOpponentIds,
+      resourceCaps: {
+        gold: {
+          earned: map.get(`${dayKey}:CAP:GOLD`) ?? 0,
+          cap: BATTLE_DAILY_RESOURCE_CAPS.gold,
+        },
+        jade: {
+          earned: map.get(`${dayKey}:CAP:JADE`) ?? 0,
+          cap: BATTLE_DAILY_RESOURCE_CAPS.jade,
+        },
+        gachaTickets: {
+          earned: map.get(`${dayKey}:CAP:TICKETS`) ?? 0,
+          cap: BATTLE_DAILY_RESOURCE_CAPS.gachaTickets,
+        },
+        ecologyPoints: {
+          earned: map.get(`${dayKey}:CAP:ECO`) ?? 0,
+          cap: BATTLE_DAILY_RESOURCE_CAPS.ecologyPoints,
+        },
+      },
+    };
+  }
+
   async listArenaOverview(userId: string) {
     // Load real registered players with fish as PvP/Ranked opponents (excluding current player)
-    const [opponents, clearedRows] = await Promise.all([
+    const [opponents, clearedRows, dailyLimits] = await Promise.all([
       this.prisma.user.findMany({
         where: {
           id: { not: userId },
@@ -68,12 +138,14 @@ export class BattleService {
         where: { userId, itemType: 'CAMPAIGN_CLEAR' },
         select: { itemCode: true },
       }),
+      this.loadDailyLimits(this.prisma, userId),
     ]);
 
     return {
       stages: PVE_STAGES,
       campaignChapters: CAMPAIGN_CHAPTERS,
       clearedStageCodes: clearedRows.map((r) => r.itemCode),
+      dailyLimits,
       pvpOpponents: opponents
         .filter((o) => o.profile && o.ownedFish.length > 0)
         .map((o) => ({
@@ -274,7 +346,116 @@ export class BattleService {
           };
 
       const persisted = await this.prisma.$transaction(async (tx) => {
-        // Check & award Campaign 50-Stage First-Clear Bonus atomically!
+        // Acquire row lock on player wallet so concurrent battle calls CANNOT race past daily reward caps!
+        await tx.$queryRaw`SELECT user_id FROM player_wallets WHERE user_id = ${userId}::uuid FOR UPDATE`;
+
+        const dayKey = getVietnamDateKey();
+        const limitsBefore = await this.loadDailyLimits(tx, userId, dayKey);
+        const modeKey = dto.mode as BattleMode;
+        const modeQuota = limitsBefore.modes[modeKey];
+        const oppDailyKey = opponentUserId ?? 'WARDEN_BOT';
+
+        let isPracticeMatch = false;
+        let rewardLimitNote: string | null = null;
+        let shouldConsumeModeQuota = false;
+        let shouldConsumeLossQuota = false;
+        let shouldMarkPvpOpp = false;
+
+        const bumpCounter = async (code: string, delta: number) => {
+          if (delta <= 0) return;
+          await tx.inventory.upsert({
+            where: { userId_itemType_itemCode: { userId, itemType: 'BATTLE_DAY', itemCode: code } },
+            update: { quantity: { increment: delta } },
+            create: { userId, itemType: 'BATTLE_DAY', itemCode: code, quantity: delta },
+          });
+        };
+
+        // 1. Evaluate per-mode quota, PvP 1-reward/opponent/day rule & anti-loss-farm limit
+        if (!playerWon) {
+          if (limitsBefore.lossRewards.remaining <= 0) {
+            isPracticeMatch = true;
+            rewards.gold = 0;
+            rewards.jade = 0;
+            rewards.prestigePoints = 0;
+            rewards.ecologyPoints = 0;
+            rewards.gachaTickets = 0;
+            rewardLimitNote = `Đã hết ${BATTLE_DAILY_LOSS_REWARD_LIMIT}/${BATTLE_DAILY_LOSS_REWARD_LIMIT} lượt thưởng an ủi khi thua hôm nay — hãy nâng cấp cá rồi tái đấu!`;
+          } else {
+            shouldConsumeLossQuota = true;
+          }
+        } else if (
+          dto.mode === 'PVP' &&
+          limitsBefore.pvpRewardedOpponentIds.includes(oppDailyKey)
+        ) {
+          isPracticeMatch = true;
+          rewards.gold = 0;
+          rewards.jade = 0;
+          rewards.prestigePoints = 0;
+          rewards.ecologyPoints = 0;
+          rewards.gachaTickets = 0;
+          rewardLimitNote =
+            'Đã nhận thưởng PvP với đối thủ này hôm nay (mỗi người tối đa 1 lần thưởng/ngày — chế độ Giao hữu Tập Luyện).';
+        } else if (modeQuota.remaining <= 0) {
+          isPracticeMatch = true;
+          rewards.gold = 0;
+          rewards.jade = 0;
+          rewards.prestigePoints = 0;
+          rewards.ecologyPoints = 0;
+          rewards.gachaTickets = 0;
+          rewardLimitNote =
+            dto.mode === 'RANKED'
+              ? `Đã hết ${modeQuota.limit}/${modeQuota.limit} lượt thưởng tài nguyên Xếp Hạng hôm nay — vẫn cộng/trừ điểm ELO leo hạng bình thường!`
+              : dto.mode === 'PVE'
+                ? `Đã hết ${modeQuota.limit}/${modeQuota.limit} lượt cày thưởng PvE hôm nay (Chế độ Tập Luyện — vượt ải mới lần đầu vẫn nhận đủ Thưởng Lần Đầu!).`
+                : `Đã hết ${modeQuota.limit}/${modeQuota.limit} lượt nhận thưởng chế độ ${dto.mode} hôm nay (Chế độ Tập Luyện: 0 tài nguyên). Reset 00:00 giờ VN.`;
+        } else {
+          shouldConsumeModeQuota = true;
+          if (dto.mode === 'PVP') shouldMarkPvpOpp = true;
+        }
+
+        // 2. Apply Global Daily Repeat-Battle Resource Ceiling (Gold / Jade / Tickets / Ecology)
+        if (!isPracticeMatch) {
+          const remGold = Math.max(0, limitsBefore.resourceCaps.gold.cap - limitsBefore.resourceCaps.gold.earned);
+          const remJade = Math.max(0, limitsBefore.resourceCaps.jade.cap - limitsBefore.resourceCaps.jade.earned);
+          const remTickets = Math.max(
+            0,
+            limitsBefore.resourceCaps.gachaTickets.cap - limitsBefore.resourceCaps.gachaTickets.earned,
+          );
+          const remEco = Math.max(
+            0,
+            limitsBefore.resourceCaps.ecologyPoints.cap - limitsBefore.resourceCaps.ecologyPoints.earned,
+          );
+
+          const clampedGold = Math.min(rewards.gold, remGold);
+          const clampedJade = Math.min(rewards.jade, remJade);
+          const clampedTickets = Math.min(rewards.gachaTickets, remTickets);
+          const clampedEco = Math.min(rewards.ecologyPoints, remEco);
+
+          const wasClamped =
+            clampedGold < rewards.gold ||
+            clampedJade < rewards.jade ||
+            clampedTickets < rewards.gachaTickets ||
+            clampedEco < rewards.ecologyPoints;
+
+          rewards.gold = clampedGold;
+          rewards.jade = clampedJade;
+          rewards.gachaTickets = clampedTickets;
+          rewards.ecologyPoints = clampedEco;
+
+          if (wasClamped) {
+            rewardLimitNote = `Một phần thưởng đã chạm trần chiến đấu ngày (${BATTLE_DAILY_RESOURCE_CAPS.gold.toLocaleString('vi-VN')} Vàng · ${BATTLE_DAILY_RESOURCE_CAPS.jade} Ngọc · ${BATTLE_DAILY_RESOURCE_CAPS.gachaTickets} Vé · ${BATTLE_DAILY_RESOURCE_CAPS.ecologyPoints} Sinh thái). Reset 00:00 giờ VN.`;
+          }
+
+          if (shouldConsumeModeQuota) await bumpCounter(`${dayKey}:MODE:${dto.mode}`, 1);
+          if (shouldConsumeLossQuota) await bumpCounter(`${dayKey}:LOSS`, 1);
+          if (shouldMarkPvpOpp) await bumpCounter(`${dayKey}:PVP_OPP:${oppDailyKey}`, 1);
+          await bumpCounter(`${dayKey}:CAP:GOLD`, rewards.gold);
+          await bumpCounter(`${dayKey}:CAP:JADE`, rewards.jade);
+          await bumpCounter(`${dayKey}:CAP:TICKETS`, rewards.gachaTickets);
+          await bumpCounter(`${dayKey}:CAP:ECO`, rewards.ecologyPoints);
+        }
+
+        // 3. Check & award Campaign 50-Stage 1-time First-Clear Bonus atomically (EXEMPT from repeat daily caps!)
         let firstClearBonus: { gold: number; jade: number; gachaTickets: number } | null = null;
         const campaignStage = dto.stageCode ? CAMPAIGN_STAGE_MAP[dto.stageCode] : undefined;
         if (playerWon && campaignStage) {
@@ -302,6 +483,8 @@ export class BattleService {
             rewards.gachaTickets += firstClearBonus.gachaTickets;
           }
         }
+
+        const grantProgressXp = !isPracticeMatch || firstClearBonus !== null;
 
         const match = await tx.battleMatch.create({
           data: {
@@ -401,58 +584,69 @@ export class BattleService {
           data: {
             pvpElo: newElo,
             prestigeScore: { increment: rewards.prestigePoints },
-            xp: { increment: playerWon ? 45 : 15 },
+            ...(grantProgressXp ? { xp: { increment: playerWon ? 45 : 15 } } : {}),
             defenseSquadJson: uniqueIds,
           },
         });
 
-        // Non-lethal post-battle bond/XP growth + real Level-Up scaling for participating fish!
-        for (const f of orderedMyFish) {
-          const xpGain = playerWon ? 45 : 20;
-          let nextLevel = f.level;
-          let nextXp = f.xp + xpGain;
-          let leveledUp = false;
-          let hp = f.stats?.hp ?? 350;
-          let atk = f.stats?.atk ?? 70;
-          let def = f.stats?.def ?? 55;
-          let spd = f.stats?.spd ?? 95;
+        // Non-lethal post-battle bond/XP growth + real Level-Up scaling (gated when practice mode!)
+        if (grantProgressXp) {
+          for (const f of orderedMyFish) {
+            const xpGain = playerWon ? 45 : 20;
+            let nextLevel = f.level;
+            let nextXp = f.xp + xpGain;
+            let leveledUp = false;
+            let hp = f.stats?.hp ?? 350;
+            let atk = f.stats?.atk ?? 70;
+            let def = f.stats?.def ?? 55;
+            let spd = f.stats?.spd ?? 95;
 
-          while (nextLevel < 50 && nextXp >= xpRequiredForNextLevel(nextLevel)) {
-            nextXp -= xpRequiredForNextLevel(nextLevel);
-            nextLevel += 1;
-            leveledUp = true;
-            hp = Math.round(hp * 1.045);
-            atk = Math.round(atk * 1.035);
-            def = Math.round(def * 1.035);
-            spd = Math.min(180, spd + 1);
-          }
+            while (nextLevel < 50 && nextXp >= xpRequiredForNextLevel(nextLevel)) {
+              nextXp -= xpRequiredForNextLevel(nextLevel);
+              nextLevel += 1;
+              leveledUp = true;
+              hp = Math.round(hp * 1.045);
+              atk = Math.round(atk * 1.035);
+              def = Math.round(def * 1.035);
+              spd = Math.min(180, spd + 1);
+            }
 
-          await tx.fishInstance.update({
-            where: { fishId: f.fishId },
-            data: {
-              level: nextLevel,
-              xp: nextXp,
-              bond: Math.min(1000, f.bond + (playerWon ? 12 : 4)),
-              mood: Math.max(40, Math.min(100, f.mood + (playerWon ? 5 : -4))),
-            },
-          });
-
-          if (leveledUp && f.stats) {
-            await tx.fishStats.update({
+            await tx.fishInstance.update({
               where: { fishId: f.fishId },
-              data: { hp, atk, def, spd },
-            });
-            await tx.fishGrowthLog.create({
               data: {
-                fishId: f.fishId,
-                eventType: 'LEVEL_UP',
-                message: `⚔ ${f.nickname} tăng lên Cấp ${nextLevel} sau trận Auto Battle!`,
+                level: nextLevel,
+                xp: nextXp,
+                bond: Math.min(1000, f.bond + (playerWon ? 12 : 4)),
+                mood: Math.max(40, Math.min(100, f.mood + (playerWon ? 5 : -4))),
               },
             });
+
+            if (leveledUp && f.stats) {
+              await tx.fishStats.update({
+                where: { fishId: f.fishId },
+                data: { hp, atk, def, spd },
+              });
+              await tx.fishGrowthLog.create({
+                data: {
+                  fishId: f.fishId,
+                  eventType: 'LEVEL_UP',
+                  message: `⚔ ${f.nickname} tăng lên Cấp ${nextLevel} sau trận Auto Battle!`,
+                },
+              });
+            }
           }
         }
 
-        return { match, wallet, newElo, firstClearBonus };
+        const dailyLimitsAfter = await this.loadDailyLimits(tx, userId, dayKey);
+        return {
+          match,
+          wallet,
+          newElo,
+          firstClearBonus,
+          isPracticeMatch,
+          rewardLimitNote,
+          dailyLimits: dailyLimitsAfter,
+        };
       });
 
       const result: BattleMatchResultDto = {
@@ -469,6 +663,9 @@ export class BattleService {
         teamB: sim.teamB,
         activeSynergiesA: sim.activeSynergiesA,
         firstClearBonus: persisted.firstClearBonus,
+        isPracticeMatch: persisted.isPracticeMatch,
+        rewardLimitNote: persisted.rewardLimitNote,
+        dailyLimits: persisted.dailyLimits,
         events: sim.events,
         rewards,
         wallet: {

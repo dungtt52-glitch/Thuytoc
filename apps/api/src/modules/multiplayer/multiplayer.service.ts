@@ -15,7 +15,7 @@ import {
   RelationshipStatus,
 } from '@thuytoc/shared-types';
 import { evaluateFishExhibition } from '@thuytoc/game-core';
-import { SPECIES_LIST } from '@thuytoc/game-data';
+import { EXHIBITION_DAILY_REWARD_LIMIT, getVietnamDateKey, SPECIES_LIST } from '@thuytoc/game-data';
 import { PrismaService } from '../../common/prisma.service';
 import { mapFishToDto } from '../fish/fish.mapper';
 import { RealtimeService } from '../realtime/realtime.service';
@@ -507,9 +507,39 @@ export class MultiplayerService {
         });
       }
 
-      const rewardGold = Math.round(90 + breakdown.totalScore * 0.28);
-      const rewardPrestige = Math.round(12 + breakdown.totalScore * 0.045);
-      const rewardEco = 12;
+      await tx.$queryRaw`SELECT user_id FROM player_wallets WHERE user_id = ${userId}::uuid FOR UPDATE`;
+
+      const exhDayKey = getVietnamDateKey();
+      const exhCounter = await tx.inventory.findUnique({
+        where: {
+          userId_itemType_itemCode: {
+            userId,
+            itemType: 'EXHIBITION_DAY',
+            itemCode: exhDayKey,
+          },
+        },
+      });
+      const usedToday = exhCounter?.quantity ?? 0;
+      const rewardCapped = usedToday >= EXHIBITION_DAILY_REWARD_LIMIT;
+      const nextUsed = rewardCapped ? usedToday : usedToday + 1;
+
+      const rewardGold = rewardCapped ? 0 : Math.round(90 + breakdown.totalScore * 0.28);
+      const rewardPrestige = rewardCapped ? 0 : Math.round(12 + breakdown.totalScore * 0.045);
+      const rewardEco = rewardCapped ? 0 : 12;
+
+      if (!rewardCapped) {
+        await tx.inventory.upsert({
+          where: {
+            userId_itemType_itemCode: {
+              userId,
+              itemType: 'EXHIBITION_DAY',
+              itemCode: exhDayKey,
+            },
+          },
+          update: { quantity: { increment: 1 } },
+          create: { userId, itemType: 'EXHIBITION_DAY', itemCode: exhDayKey, quantity: 1 },
+        });
+      }
 
       const wallet = await tx.playerWallet.update({
         where: { userId },
@@ -521,30 +551,34 @@ export class MultiplayerService {
         },
       });
 
-      await tx.playerProfile.update({
-        where: { userId },
-        data: { prestigeScore: { increment: rewardPrestige } },
-      });
+      if (rewardPrestige > 0) {
+        await tx.playerProfile.update({
+          where: { userId },
+          data: { prestigeScore: { increment: rewardPrestige } },
+        });
+      }
 
       await tx.fishInstance.update({
         where: { fishId },
         data: {
-          bond: Math.min(1000, fish.bond + 12),
+          bond: Math.min(1000, fish.bond + (rewardCapped ? 0 : 12)),
           mood: Math.min(100, fish.mood + 6),
         },
       });
 
-      await tx.currencyTransaction.create({
-        data: {
-          userId,
-          currencyType: 'GOLD',
-          amountDelta: BigInt(rewardGold),
-          balanceAfter: wallet.gold,
-          reasonCode: 'EXHIBITION_REWARD',
-          refId: fishId,
-          idempotencyKey: `exh:${fishId.slice(0, 8)}:${Date.now()}`,
-        },
-      });
+      if (rewardGold > 0) {
+        await tx.currencyTransaction.create({
+          data: {
+            userId,
+            currencyType: 'GOLD',
+            amountDelta: BigInt(rewardGold),
+            balanceAfter: wallet.gold,
+            reasonCode: 'EXHIBITION_REWARD',
+            refId: fishId,
+            idempotencyKey: `exh:${fishId.slice(0, 8)}:${Date.now()}`,
+          },
+        });
+      }
 
       return {
         fishId: fish.fishId,
@@ -560,6 +594,9 @@ export class MultiplayerService {
           prestigePoints: rewardPrestige,
           ecologyPoints: rewardEco,
         },
+        dailyRewardedCount: nextUsed,
+        dailyRewardLimit: EXHIBITION_DAILY_REWARD_LIMIT,
+        rewardCapped,
         wallet: {
           gold: Number(wallet.gold),
           jade: Number(wallet.jade),

@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  BattleDailyLimitsOverviewDto,
   BattleHistorySummaryDto,
   BattleMatchResultDto,
   CampaignChapterSummaryDto,
@@ -164,6 +165,7 @@ export function BattleModal({
   const [stages, setStages] = useState<StageSummary[]>([]);
   const [campaignChapters, setCampaignChapters] = useState<CampaignChapterSummaryDto[]>([]);
   const [clearedStageCodes, setClearedStageCodes] = useState<string[]>([]);
+  const [dailyLimits, setDailyLimits] = useState<BattleDailyLimitsOverviewDto | null>(null);
   const [activeChapter, setActiveChapter] = useState<number>(1);
   const [opponents, setOpponents] = useState<PvpOpponentSummary[]>([]);
   const [selectedStage, setSelectedStage] = useState<string>('C1-1');
@@ -246,6 +248,7 @@ export function BattleModal({
         const cleared = arena.clearedStageCodes ?? [];
         setCampaignChapters(chapters);
         setClearedStageCodes(cleared);
+        setDailyLimits(arena.dailyLimits ?? null);
         if (chapters.length > 0) {
           const clearedSet = new Set(cleared);
           // Focus the first uncleared stage across chapters 1..5 so players smoothly continue their journey
@@ -448,6 +451,7 @@ export function BattleModal({
         opponentUserId,
       });
       if (res.wallet) onWalletUpdated(res.wallet, res.newElo);
+      if (res.dailyLimits) setDailyLimits(res.dailyLimits);
       onLaunchTankBattle(res);
     } catch (err: unknown) {
       onToast(
@@ -993,7 +997,7 @@ export function BattleModal({
              * ARENA MODE / OPPONENT PICKER + COMPACT LIVE FORMATION SUMMARY STRIP
              * ===================================================================== */
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              {/* Mode Selector */}
+              {/* Mode Selector with Live Daily Reward Quotas */}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 {(
                   [
@@ -1003,19 +1007,106 @@ export function BattleModal({
                     { id: 'RANKED', label: 'Đấu Xếp Hạng (ELO)' },
                     { id: 'TOURNAMENT', label: 'Giải Đấu Cúp' },
                   ] as Array<{ id: ArenaMode; label: string }>
-                ).map((m) => (
-                  <button
-                    key={m.id}
-                    type="button"
-                    className={`btn btn-sm ${mode === m.id ? 'btn-primary' : 'btn-ghost-dark'}`}
-                    onClick={() => setMode(m.id)}
-                    data-testid={`battle-mode-${m.id}`}
-                  >
-                    {m.id === 'RANKED' || m.id === 'TOURNAMENT' ? <Trophy size={14} /> : <Swords size={14} />}
-                    <span>{m.label}</span>
-                  </button>
-                ))}
+                ).map((m) => {
+                  const q = dailyLimits?.modes[m.id];
+                  const exhausted = q ? q.remaining <= 0 : false;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      className={`btn btn-sm ${mode === m.id ? 'btn-primary' : 'btn-ghost-dark'}`}
+                      onClick={() => setMode(m.id)}
+                      data-testid={`battle-mode-${m.id}`}
+                    >
+                      {m.id === 'RANKED' || m.id === 'TOURNAMENT' ? <Trophy size={14} /> : <Swords size={14} />}
+                      <span>{m.label}</span>
+                      {q && (
+                        <span
+                          style={{
+                            fontSize: 10.5,
+                            fontWeight: 800,
+                            padding: '1px 6px',
+                            borderRadius: 99,
+                            background: exhausted ? 'rgba(217, 79, 87, 0.32)' : 'rgba(0, 0, 0, 0.28)',
+                            color: exhausted ? '#ffb3b8' : '#b4f5e5',
+                          }}
+                          data-testid={`mode-quota-${m.id}`}
+                        >
+                          {q.remaining}/{q.limit}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
               </div>
+
+              {/* Daily Resource Ceiling & Anti-Inflation Summary Strip */}
+              {dailyLimits && (
+                <div
+                  style={{
+                    padding: '8px 12px',
+                    borderRadius: 10,
+                    background: 'rgba(7, 23, 30, 0.84)',
+                    border: '1px solid rgba(115, 206, 192, 0.28)',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 10,
+                    flexWrap: 'wrap',
+                    fontSize: 11.5,
+                  }}
+                  data-testid="battle-daily-limits-bar"
+                >
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', color: '#cdeae4' }}>
+                    <strong style={{ color: '#f5cb6c' }}>⚖ Hạn mức chiến đấu hôm nay:</strong>
+                    <span>
+                      Vàng:{' '}
+                      <strong
+                        style={{
+                          color:
+                            dailyLimits.resourceCaps.gold.earned >= dailyLimits.resourceCaps.gold.cap
+                              ? '#ff9fa6'
+                              : '#ffe399',
+                        }}
+                      >
+                        {dailyLimits.resourceCaps.gold.earned.toLocaleString('vi-VN')}/
+                        {dailyLimits.resourceCaps.gold.cap.toLocaleString('vi-VN')}
+                      </strong>
+                    </span>
+                    <span>
+                      Ngọc:{' '}
+                      <strong
+                        style={{
+                          color:
+                            dailyLimits.resourceCaps.jade.earned >= dailyLimits.resourceCaps.jade.cap
+                              ? '#ff9fa6'
+                              : '#8ce2ff',
+                        }}
+                      >
+                        {dailyLimits.resourceCaps.jade.earned}/{dailyLimits.resourceCaps.jade.cap}
+                      </strong>
+                    </span>
+                    <span>
+                      Vé:{' '}
+                      <strong>
+                        {dailyLimits.resourceCaps.gachaTickets.earned}/{dailyLimits.resourceCaps.gachaTickets.cap}
+                      </strong>
+                    </span>
+                    <span>
+                      Sinh thái:{' '}
+                      <strong>
+                        {dailyLimits.resourceCaps.ecologyPoints.earned}/{dailyLimits.resourceCaps.ecologyPoints.cap}
+                      </strong>
+                    </span>
+                    <span style={{ color: 'var(--text-on-dark-muted)' }}>
+                      • Thưởng thua an ủi: {dailyLimits.lossRewards.remaining}/{dailyLimits.lossRewards.limit}
+                    </span>
+                  </div>
+                  <span style={{ fontSize: 11, color: '#8ce8d8' }}>
+                    {dailyLimits.resetLabel} • Vượt ải lần đầu & Leo ELO không bị khóa
+                  </span>
+                </div>
+              )}
 
               {/* Target Opponent / Stage Picker */}
               {mode === 'PVE' && campaignChapters.length > 0 && currentChapterObj ? (
@@ -1362,7 +1453,11 @@ export function BattleModal({
                       </span>
                     </div>
                   ) : (
-                    opponents.map((op) => (
+                    opponents.map((op) => {
+                      const alreadyRewardedPvp =
+                        mode === 'PVP' &&
+                        Boolean(dailyLimits?.pvpRewardedOpponentIds.includes(op.userId));
+                      return (
                       <button
                         key={op.userId}
                         type="button"
@@ -1370,9 +1465,12 @@ export function BattleModal({
                         className={`food-card ${selectedOpponentId === op.userId ? 'selected-food' : ''}`}
                         style={{ textAlign: 'left', cursor: 'pointer' }}
                       >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                           <strong style={{ color: 'var(--text-on-dark-primary)' }}>{op.displayName}</strong>
-                          <StatusBadge tone="info" label={`ELO ${op.pvpElo}`} />
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                            {alreadyRewardedPvp && <StatusBadge tone="warn" label="✓ Đã thưởng hôm nay" />}
+                            <StatusBadge tone="info" label={`ELO ${op.pvpElo}`} />
+                          </div>
                         </div>
                         <div style={{ fontSize: 11.5, color: 'var(--text-on-dark-muted)' }}>
                           @{op.username} • {op.title}
@@ -1381,7 +1479,8 @@ export function BattleModal({
                           Đội hình: {op.squadPreview.map((s) => s.speciesVnName).join(', ')}
                         </div>
                       </button>
-                    ))
+                      );
+                    })
                   )}
                 </div>
               )}
@@ -1514,7 +1613,17 @@ export function BattleModal({
                   data-testid="start-battle-btn"
                 >
                   <Play size={16} />
-                  <span>{starting ? 'Đang khởi trận trong bể cá...' : `Xuất quân vào Bể (${mode})`}</span>
+                  <span>
+                    {starting
+                      ? 'Đang khởi trận trong bể cá...'
+                      : dailyLimits && dailyLimits.modes[mode].remaining <= 0
+                        ? mode === 'RANKED'
+                          ? 'Xuất quân Leo Rank ELO (Hết lượt thưởng ngày)'
+                          : mode === 'PVE'
+                            ? 'Xuất quân Tập Luyện / Vượt Ải Mới (0 thưởng cày lại)'
+                            : `Xuất quân Tập Luyện (${mode} · 0 tài nguyên)`
+                        : `Xuất quân vào Bể (${mode}${dailyLimits ? ` · còn ${dailyLimits.modes[mode].remaining}/${dailyLimits.modes[mode].limit} lượt thưởng` : ''})`}
+                  </span>
                 </button>
               </div>
             </div>

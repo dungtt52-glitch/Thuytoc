@@ -322,3 +322,161 @@ test('Phase 7 E2E: 50-Stage Campaign + Scaled Boss Leaders, Synergies, Relic For
     assert.ok(claimRes.json.data!.fish?.fishId);
   }
 });
+
+test('Phase 7.1 E2E: Balanced Daily Resource Limits across All 5 Battle Modes, Anti-Loss-Farm, PvP Same-Opponent Guard & Exhibition Cap', async () => {
+  const suffix = `${Date.now().toString(36).slice(-5)}${Math.random().toString(36).slice(2, 5)}`;
+
+  // Register main test player + weak PvP opponent
+  const regMain = await req<{ accessToken: string; user: { id: string } }>('/auth/register', {
+    method: 'POST',
+    body: {
+      email: `lim_${suffix}@thuytoc.vn`,
+      username: `lim_${suffix}`,
+      password: 'Password123!',
+    },
+  });
+  assert.equal(regMain.status, 201);
+  const token = regMain.json.data!.accessToken;
+
+  const regOpp = await req<{ accessToken: string; user: { id: string } }>('/auth/register', {
+    method: 'POST',
+    body: {
+      email: `opp_${suffix}@thuytoc.vn`,
+      username: `opp_${suffix}`,
+      password: 'Password123!',
+    },
+  });
+  assert.equal(regOpp.status, 201);
+  const oppId = regOpp.json.data!.user.id;
+  const oppToken = regOpp.json.data!.accessToken;
+
+  // Grant main player Gold to train & equip so main easily beats opponent / Stage 1-1
+  const adminLogin = await req<{ accessToken: string }>('/auth/login', {
+    method: 'POST',
+    body: { identifier: 'admin_thuytoc', password: 'AdminThuyToc123!' },
+  });
+  await req('/admin/grant-currency', {
+    method: 'POST',
+    token: adminLogin.json.data!.accessToken,
+    body: { identifier: `lim_${suffix}`, gold: 5000, reason: 'LIMIT_E2E' },
+  });
+
+  // Remove 2 of opponent's fish to storage? Actually opponent defense uses 1 fish if we battle once with 1 fish!
+  const oppAq = await req<Array<{ id: string; fish: Array<{ fishId: string }> }>>('/aquariums', { token: oppToken });
+  const oppSingleFish = oppAq.json.data![0].fish[0].fishId;
+  // Save 1-fish defense squad for opponent by fighting once with 1 fish
+  await req('/battles/start', {
+    method: 'POST',
+    token: oppToken,
+    body: { mode: 'PVE', stageCode: 'C1-1', squadFishIds: [oppSingleFish] },
+  });
+
+  const mainAq = await req<Array<{ id: string; fish: Array<{ fishId: string }> }>>('/aquariums', { token });
+  const squadIds = mainAq.json.data![0].fish.slice(0, 3).map((f) => f.fishId);
+  assert.equal(squadIds.length, 3);
+
+  // 1. Verify initial dailyLimits metadata on GET /battles/arena
+  const arena0 = await req<{
+    dailyLimits: {
+      modes: Record<string, { used: number; limit: number; remaining: number }>;
+      lossRewards: { used: number; limit: number; remaining: number };
+      resourceCaps: { gold: { cap: number }; jade: { cap: number }; gachaTickets: { cap: number }; ecologyPoints: { cap: number } };
+    };
+  }>('/battles/arena', { token });
+  assert.equal(arena0.status, 200);
+  assert.equal(arena0.json.data!.dailyLimits.modes.PVE.limit, 12);
+  assert.equal(arena0.json.data!.dailyLimits.modes.BOSS.limit, 3);
+  assert.equal(arena0.json.data!.dailyLimits.modes.PVP.limit, 5);
+  assert.equal(arena0.json.data!.dailyLimits.modes.RANKED.limit, 8);
+  assert.equal(arena0.json.data!.dailyLimits.modes.TOURNAMENT.limit, 2);
+  assert.equal(arena0.json.data!.dailyLimits.lossRewards.limit, 3);
+  assert.equal(arena0.json.data!.dailyLimits.resourceCaps.gold.cap, 5000);
+  assert.equal(arena0.json.data!.dailyLimits.resourceCaps.jade.cap, 450);
+  assert.equal(arena0.json.data!.dailyLimits.resourceCaps.gachaTickets.cap, 4);
+
+  // 2. Anti-Loss-Farm Guard: Send 1 weak fish against C5-10 (guaranteed loss) 4 times -> 4th loss MUST yield 0 resources!
+  for (let i = 1; i <= 4; i++) {
+    const loseMatch = await req<{
+      playerWon: boolean;
+      isPracticeMatch?: boolean;
+      rewardLimitNote?: string | null;
+      rewards: { gold: number; jade: number; prestigePoints: number; ecologyPoints: number };
+      dailyLimits?: { lossRewards: { used: number; remaining: number } };
+    }>('/battles/start', {
+      method: 'POST',
+      token,
+      body: { mode: 'PVE', stageCode: 'C5-10', squadFishIds: [squadIds[0]] },
+    });
+    assert.equal(loseMatch.status, 200);
+    assert.equal(loseMatch.json.data!.playerWon, false);
+    if (i <= 3) {
+      assert.ok(loseMatch.json.data!.rewards.gold > 0, `Loss #${i} should still get consolation Gold`);
+      assert.equal(loseMatch.json.data!.dailyLimits?.lossRewards.used, i);
+    } else {
+      assert.equal(loseMatch.json.data!.isPracticeMatch, true);
+      assert.equal(loseMatch.json.data!.rewards.gold, 0);
+      assert.equal(loseMatch.json.data!.rewards.prestigePoints, 0);
+      assert.equal(loseMatch.json.data!.rewards.ecologyPoints, 0);
+      assert.ok(loseMatch.json.data!.rewardLimitNote, '4th loss must explain loss cap');
+    }
+  }
+
+  // 3. PvP Same-Opponent Daily Guard: Beat 1-fish opponent twice -> 1st match rewards Gold/Jade, 2nd vs SAME opponent yields 0!
+  const pvp1 = await req<{
+    playerWon: boolean;
+    isPracticeMatch?: boolean;
+    rewards: { gold: number; jade: number };
+    dailyLimits?: { modes: { PVP: { used: number } }; pvpRewardedOpponentIds: string[] };
+  }>('/battles/start', {
+    method: 'POST',
+    token,
+    body: { mode: 'PVP', opponentUserId: oppId, squadFishIds: squadIds },
+  });
+  assert.equal(pvp1.status, 200);
+  assert.equal(pvp1.json.data!.playerWon, true);
+  assert.ok(pvp1.json.data!.rewards.gold > 0);
+  assert.equal(pvp1.json.data!.dailyLimits?.modes.PVP.used, 1);
+  assert.ok(pvp1.json.data!.dailyLimits?.pvpRewardedOpponentIds.includes(oppId));
+
+  const pvp2 = await req<{
+    playerWon: boolean;
+    isPracticeMatch?: boolean;
+    rewardLimitNote?: string | null;
+    rewards: { gold: number; jade: number; prestigePoints: number };
+  }>('/battles/start', {
+    method: 'POST',
+    token,
+    body: { mode: 'PVP', opponentUserId: oppId, squadFishIds: squadIds },
+  });
+  assert.equal(pvp2.status, 200);
+  assert.equal(pvp2.json.data!.playerWon, true);
+  assert.equal(pvp2.json.data!.isPracticeMatch, true);
+  assert.equal(pvp2.json.data!.rewards.gold, 0);
+  assert.equal(pvp2.json.data!.rewards.jade, 0);
+  assert.ok(pvp2.json.data!.rewardLimitNote?.includes('tối đa 1 lần'));
+
+  // 4. Exhibition Daily Cap (3/3 rewarded/day): 4th entry scores normally but yields 0 Gold/Prestige/Eco!
+  for (let i = 1; i <= 4; i++) {
+    const exh = await req<{
+      rewards: { gold: number; prestigePoints: number; ecologyPoints: number };
+      dailyRewardedCount?: number;
+      dailyRewardLimit?: number;
+      rewardCapped?: boolean;
+    }>('/social/exhibition/enter', {
+      method: 'POST',
+      token,
+      body: { fishId: squadIds[0] },
+    });
+    assert.equal(exh.status, 200);
+    if (i <= 3) {
+      assert.equal(exh.json.data!.rewardCapped, false);
+      assert.equal(exh.json.data!.dailyRewardedCount, i);
+      assert.ok(exh.json.data!.rewards.gold > 0);
+    } else {
+      assert.equal(exh.json.data!.rewardCapped, true);
+      assert.equal(exh.json.data!.rewards.gold, 0);
+      assert.equal(exh.json.data!.rewards.prestigePoints, 0);
+      assert.equal(exh.json.data!.rewards.ecologyPoints, 0);
+    }
+  }
+});

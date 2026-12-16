@@ -341,7 +341,8 @@ function buildAllCampaignStages(): CampaignStageConfig[] {
         15 + Math.floor(progressIdx * 1.6) + (isMiniBoss ? 35 : isChapterBoss ? 85 : 0),
       );
       const rewardPrestige = 12 + ch.chapter * 6 + (isChapterBoss ? 35 : isMiniBoss ? 18 : 0);
-      const rewardTickets = isChapterBoss ? 1 : 0;
+      // Gacha tickets on Chapter Bosses come from 1-time First-Clear Bonus (2..6 tickets), preventing infinite repeat ticket printing!
+      const rewardTickets = 0;
 
       const firstClearBonus = isChapterBoss
         ? {

@@ -615,8 +615,12 @@ export function SocialModal({
                     </div>
                     <StatusBadge
                       surface="light"
-                      tone="ok"
-                      label={`+${exhResult.rewards.gold} Vàng • +${exhResult.rewards.prestigePoints} Danh vọng`}
+                      tone={exhResult.rewardCapped ? 'warn' : 'ok'}
+                      label={
+                        exhResult.rewardCapped
+                          ? `Hết lượt thưởng hôm nay (${exhResult.dailyRewardedCount ?? 3}/${exhResult.dailyRewardLimit ?? 3}) • Đã lưu điểm BXH`
+                          : `+${exhResult.rewards.gold} Vàng • +${exhResult.rewards.prestigePoints} Danh vọng (${exhResult.dailyRewardedCount ?? 1}/${exhResult.dailyRewardLimit ?? 3} lượt/ngày)`
+                      }
                     />
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8, marginTop: 10, fontSize: 12 }}>

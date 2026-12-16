@@ -539,6 +539,32 @@ export interface BattleRewardDto {
   eloDelta: number;
 }
 
+export interface BattleModeQuotaDto {
+  used: number;
+  limit: number;
+  remaining: number;
+}
+
+export interface BattleDailyLimitsOverviewDto {
+  dateKey: string;
+  resetLabel: string;
+  modes: {
+    PVE: BattleModeQuotaDto;
+    BOSS: BattleModeQuotaDto;
+    PVP: BattleModeQuotaDto;
+    RANKED: BattleModeQuotaDto;
+    TOURNAMENT: BattleModeQuotaDto;
+  };
+  lossRewards: BattleModeQuotaDto;
+  pvpRewardedOpponentIds: string[];
+  resourceCaps: {
+    gold: { earned: number; cap: number };
+    jade: { earned: number; cap: number };
+    gachaTickets: { earned: number; cap: number };
+    ecologyPoints: { earned: number; cap: number };
+  };
+}
+
 export interface BattleMatchResultDto {
   matchId: string;
   mode: string;
@@ -553,6 +579,9 @@ export interface BattleMatchResultDto {
   teamB: BattleCombatantSnapshot[];
   activeSynergiesA?: TeamSynergyDto[];
   firstClearBonus?: { gold: number; jade: number; gachaTickets: number } | null;
+  isPracticeMatch?: boolean;
+  rewardLimitNote?: string | null;
+  dailyLimits?: BattleDailyLimitsOverviewDto;
   events: BattleEventDto[];
   rewards: BattleRewardDto;
   wallet?: WalletDto;
@@ -741,6 +770,9 @@ export interface ExhibitionResultDto {
     prestigePoints: number;
     ecologyPoints: number;
   };
+  dailyRewardedCount?: number;
+  dailyRewardLimit?: number;
+  rewardCapped?: boolean;
   wallet: WalletDto;
 }
 
