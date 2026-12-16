@@ -1,6 +1,25 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { AdminEconomyDashboardDto, AdminGrantCurrencyResponseDto, PersonalityId, Rarity } from '@thuytoc/shared-types';
-import { PERSONALITIES_LIST, SPECIES_LIST } from '@thuytoc/game-data';
+import {
+  AdminEconomyDashboardDto,
+  AdminGrantCurrencyResponseDto,
+  FishGender,
+  LifeStage,
+  LockState,
+  PersonalityId,
+  Rarity,
+} from '@thuytoc/shared-types';
+import {
+  computeFishCombatPower,
+  getSpeciesById,
+  HIDDEN_TRAIT_MAP,
+  MAX_AWAKENING_STARS,
+  MAX_RELIC_LEVEL,
+  PERSONALITIES_LIST,
+  PERSONALITY_MAP,
+  RELIC_MAP,
+  SPECIES_LIST,
+} from '@thuytoc/game-data';
+import { deriveTemperamentLabel } from '@thuytoc/game-core';
 import { PrismaService } from '../../common/prisma.service';
 
 @Injectable()
@@ -256,6 +275,361 @@ export class AdminService {
           gachaTickets: wallet.gachaTickets,
           prestigePoints: wallet.prestigePoints,
           ecologyPoints: wallet.ecologyPoints,
+        },
+      };
+    });
+  }
+
+  /**
+   * Audited Admin fish grant (ADMIN role strictly enforced by controller).
+   */
+  async grantFish(
+    adminUserId: string,
+    input: {
+      identifier: string;
+      speciesId: string;
+      rarity: Rarity;
+      nickname?: string;
+      variantCode?: string;
+      level?: number;
+      awakeningStars?: number;
+      maxStats?: boolean;
+      isHuyenQuang?: boolean;
+      primaryPersonalityId?: PersonalityId;
+      secondaryPersonalityId?: PersonalityId;
+      hiddenTraitId?: string;
+      equipRelicCode?: string;
+      relicLevel?: number;
+      isFavorite?: boolean;
+      reason?: string;
+    },
+  ) {
+    const cleanId = input.identifier.trim();
+    const sp = getSpeciesById(input.speciesId);
+    if (!sp) {
+      throw new BadRequestException({
+        code: 'INVALID_SPECIES',
+        message: `Không tìm thấy loài cá "${input.speciesId}".`,
+      });
+    }
+
+    const rarity = input.rarity;
+    const rarityMultMap: Record<Rarity, number> = {
+      [Rarity.N]: 0.96,
+      [Rarity.R]: 1.04,
+      [Rarity.SR]: 1.12,
+      [Rarity.SSR]: 1.22,
+      [Rarity.UR]: 1.32,
+    };
+    const rarityMult = rarityMultMap[rarity] ?? 1.0;
+    const level = Math.max(1, Math.min(50, Math.floor(input.level ?? (input.maxStats ? 50 : 1))));
+    const awakeningStars = Math.max(
+      0,
+      Math.min(MAX_AWAKENING_STARS, Math.floor(input.awakeningStars ?? (input.maxStats ? MAX_AWAKENING_STARS : 0))),
+    );
+    const maxStats = Boolean(input.maxStats);
+    const ivMult = maxStats ? 1.04 : 1.0;
+
+    // Exact legitimate growth curve from Lv.1 Max IV -> Lv.N -> ★Awakening
+    let hp = Math.round(sp.baseStats.hp * rarityMult * ivMult);
+    let atk = Math.round(sp.baseStats.atk * rarityMult * ivMult);
+    let def = Math.round(sp.baseStats.def * rarityMult * ivMult);
+    let spd = Math.round(sp.baseStats.spd * rarityMult * ivMult);
+    for (let lv = 1; lv < level; lv++) {
+      hp = Math.round(hp * 1.045);
+      atk = Math.round(atk * 1.035);
+      def = Math.round(def * 1.035);
+      spd = Math.min(180, spd + 1);
+    }
+    for (let st = 0; st < awakeningStars; st++) {
+      hp = Math.round(hp * 1.08);
+      atk = Math.round(atk * 1.08);
+      def = Math.round(def * 1.08);
+      spd = Math.round(spd * 1.04);
+    }
+    const crit = maxStats
+      ? 48
+      : Math.min(45, Math.round(sp.baseStats.crit + (rarity === Rarity.UR ? 5 : rarity === Rarity.SSR ? 3 : 0)));
+    const res = maxStats
+      ? 48
+      : Math.min(45, Math.round(sp.baseStats.res + (rarity === Rarity.UR ? 5 : rarity === Rarity.SSR ? 3 : 0)));
+
+    const variant =
+      (input.variantCode ? sp.variants.find((v) => v.code === input.variantCode) : null) ??
+      sp.variants[sp.variants.length - 1] ??
+      sp.variants[0];
+    const recessiveVariant = sp.variants[0];
+
+    const primaryPersonalityId = input.primaryPersonalityId ?? PersonalityId.RESILIENT;
+    const secondaryPersonalityId =
+      input.secondaryPersonalityId && input.secondaryPersonalityId !== primaryPersonalityId
+        ? input.secondaryPersonalityId
+        : primaryPersonalityId === PersonalityId.CALM
+          ? PersonalityId.RESILIENT
+          : PersonalityId.CALM;
+    const hiddenTraitId =
+      input.hiddenTraitId && HIDDEN_TRAIT_MAP[input.hiddenTraitId] ? input.hiddenTraitId : 'ht_unyielding';
+
+    const equipRelicCode = input.equipRelicCode && RELIC_MAP[input.equipRelicCode] ? input.equipRelicCode : null;
+    const relicLevel = equipRelicCode
+      ? Math.max(0, Math.min(MAX_RELIC_LEVEL, Math.floor(input.relicLevel ?? (maxStats ? MAX_RELIC_LEVEL : 0))))
+      : 0;
+
+    const pCfg = PERSONALITY_MAP[primaryPersonalityId];
+    const isHuyenQuang = input.isHuyenQuang ?? maxStats;
+    const isFavorite = input.isFavorite ?? true;
+    const nickname = (input.nickname?.trim() || `${sp.vnName} Thái Cực`).slice(0, 40);
+    const bond = maxStats ? 1000 : 120;
+    const geneGrade = maxStats || rarity === Rarity.UR ? 'SS' : 'S';
+
+    return this.prisma.$transaction(async (tx) => {
+      const target = await tx.user.findFirst({
+        where: {
+          deletedAt: null,
+          OR: [
+            { username: { equals: cleanId, mode: 'insensitive' } },
+            { email: { equals: cleanId, mode: 'insensitive' } },
+          ],
+        },
+        select: { id: true, username: true, email: true },
+      });
+
+      if (!target) {
+        throw new NotFoundException({
+          code: 'USER_NOT_FOUND',
+          message: `Không tìm thấy tài khoản "${cleanId}".`,
+        });
+      }
+
+      const combatPower = computeFishCombatPower({
+        rarity,
+        level,
+        bond,
+        condition: 100,
+        awakeningStars,
+        equippedRelicCode: equipRelicCode,
+        relicLevel,
+        combatStats: { hp, atk, def, spd, crit, res },
+        personality: { hiddenTraitUnlocked: true },
+      });
+
+      const created = await tx.fishInstance.create({
+        data: {
+          speciesId: sp.speciesId,
+          ownerId: target.id,
+          breederId: target.id,
+          nickname,
+          rarity,
+          level,
+          xp: 0,
+          ageHours: 168,
+          lifeStage: LifeStage.ADULT,
+          gender: FishGender.MALE,
+          fertilityCharges: 6,
+          health: 100,
+          hunger: 100,
+          mood: 100,
+          condition: 100,
+          bond,
+          colorVibrancy: 100,
+          lockState: LockState.FREE,
+          generation: 0,
+          stats: {
+            create: {
+              hp,
+              atk,
+              def,
+              spd,
+              crit,
+              res,
+              battleStamina: 100,
+              skillLevel: Math.max(1, awakeningStars + 1),
+              exhibitionScore: maxStats ? 999 : Math.round(520 * rarityMult),
+              powerRating: combatPower,
+            },
+          },
+          genetics: {
+            create: {
+              variantCode: variant.code,
+              colorGene: {
+                dominant: variant.vnName,
+                recessive: recessiveVariant.vnName,
+                grade: geneGrade,
+                mutation: 'Ánh Men Ngọc Cổ',
+              },
+              patternGene: {
+                dominant: 'Vân Thủy Mặc Hoàng Kim',
+                recessive: 'Sóng Bạch Liên',
+                grade: geneGrade,
+                isHuyenQuang,
+                mutation: isHuyenQuang ? 'Huyền Quang Bạch Liên' : null,
+              },
+              finGene: {
+                dominant: variant.finMorph,
+                recessive: recessiveVariant.finMorph,
+                grade: geneGrade,
+                mutation: 'Vây Ngọc Ngự Uyển',
+              },
+              sizeGene: {
+                dominant: '1.16x',
+                recessive: '1.12x',
+                grade: geneGrade,
+                mutation: null,
+              },
+              vitalGene: {
+                dominant: 'Bất Hoại Thần Lực',
+                recessive: 'Khỏe mạnh',
+                grade: geneGrade,
+                mutation: null,
+              },
+              combatGene: {
+                dominant: sp.combatRole.split(' ')[0],
+                recessive: 'Tối Thượng',
+                grade: geneGrade,
+                mutation: null,
+              },
+              skillGene: {
+                dominant: sp.activeSkill.vnName,
+                recessive: sp.passiveSkill.vnName,
+                grade: geneGrade,
+                mutation: null,
+                equippedRelicCode: equipRelicCode,
+                awakeningStars,
+                isFavorite,
+              },
+              personalityGene: {
+                dominant: primaryPersonalityId,
+                recessive: secondaryPersonalityId,
+                grade: geneGrade,
+                mutation: null,
+              },
+            },
+          },
+          personality: {
+            create: {
+              primaryPersonalityId,
+              secondaryPersonalityId,
+              hiddenTraitId,
+              hiddenTraitUnlocked: true,
+              unlockProgressJson: { interactions: 12 },
+              vitalityAxis: pCfg.baseVitality,
+              socialAxis: pCfg.baseSocial,
+              temperamentLabel: deriveTemperamentLabel(pCfg.baseVitality, pCfg.baseSocial),
+            },
+          },
+          personalityGenetics: {
+            create: {
+              dominantAllele: primaryPersonalityId,
+              recessiveAllele: secondaryPersonalityId,
+              hiddenPotentialRate: 0.85,
+              inheritedFromMap: { source: 'ADMIN_GRANT_FISH', adminUserId },
+            },
+          },
+          growthLogs: {
+            create: {
+              eventType: 'ADMIN_GRANT',
+              message: `Ngự ban ${nickname} (${sp.vnName} ${rarity} Lv.${level} ★${awakeningStars}) — Chiến Lực ⚡${combatPower.toLocaleString('vi-VN')}!`,
+            },
+          },
+          auditLogs: {
+            create: {
+              action: 'ADMIN_GRANT_FISH',
+              fromOwnerId: adminUserId,
+              toOwnerId: target.id,
+              metaJson: {
+                speciesId: sp.speciesId,
+                rarity,
+                level,
+                awakeningStars,
+                maxStats,
+                equipRelicCode,
+                relicLevel,
+                reason: input.reason?.trim() || 'ADMIN_GRANT_FISH',
+              },
+            },
+          },
+        },
+      });
+
+      if (equipRelicCode) {
+        const existingRelic = await tx.inventory.findUnique({
+          where: {
+            userId_itemType_itemCode: {
+              userId: target.id,
+              itemType: 'RELIC',
+              itemCode: equipRelicCode,
+            },
+          },
+        });
+        if (!existingRelic || existingRelic.quantity < 1) {
+          await tx.inventory.upsert({
+            where: {
+              userId_itemType_itemCode: {
+                userId: target.id,
+                itemType: 'RELIC',
+                itemCode: equipRelicCode,
+              },
+            },
+            update: { quantity: 1 },
+            create: {
+              userId: target.id,
+              itemType: 'RELIC',
+              itemCode: equipRelicCode,
+              quantity: 1,
+            },
+          });
+        }
+        if (relicLevel > 0) {
+          const existingLv = await tx.inventory.findUnique({
+            where: {
+              userId_itemType_itemCode: {
+                userId: target.id,
+                itemType: 'RELIC_LEVEL',
+                itemCode: equipRelicCode,
+              },
+            },
+          });
+          const nextLv = Math.max(existingLv?.quantity ?? 0, relicLevel);
+          await tx.inventory.upsert({
+            where: {
+              userId_itemType_itemCode: {
+                userId: target.id,
+                itemType: 'RELIC_LEVEL',
+                itemCode: equipRelicCode,
+              },
+            },
+            update: { quantity: nextLv },
+            create: {
+              userId: target.id,
+              itemType: 'RELIC_LEVEL',
+              itemCode: equipRelicCode,
+              quantity: nextLv,
+            },
+          });
+        }
+      }
+
+      return {
+        targetUser: target,
+        fish: {
+          fishId: created.fishId,
+          speciesId: sp.speciesId,
+          speciesVnName: sp.vnName,
+          nickname,
+          rarity,
+          variantCode: variant.code,
+          variantVnName: variant.vnName,
+          level,
+          awakeningStars,
+          isHuyenQuang,
+          primaryPersonalityId,
+          secondaryPersonalityId,
+          hiddenTraitId,
+          equipRelicCode,
+          relicVnName: equipRelicCode ? RELIC_MAP[equipRelicCode].vnName : null,
+          relicLevel,
+          combatStats: { hp, atk, def, spd, crit, res },
+          combatPower,
         },
       };
     });
